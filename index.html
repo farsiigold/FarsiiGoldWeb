@@ -5,14 +5,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101010">
-<title>فارسی گلد</title>
+<title>فارسی گلد | فروشگاه طلای ساخته</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
 <style>
-:root {
+:root{
   --bg:#101010;
   --panel:#1c1c1c;
   --gold:#d8b45a;
-  --gold-light:#f4dc9a;
+  --light:#f4dc9a;
   --text:#f5f1e8;
   --muted:#aaa39a;
   --line:#493a20;
@@ -21,45 +22,23 @@
 body{
   margin:0;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif;
-  padding:18px 14px 35px;
+  padding:16px 13px 35px;
 }
 .container{max-width:520px;margin:auto}
-header{text-align:center;padding:25px 10px 20px}
-.logo{
-  color:var(--gold-light);font-size:31px;font-weight:900;
-  letter-spacing:2px;text-align:center;
-}
-.persian-logo{
-  color:var(--gold);font-size:19px;font-weight:bold;
-  margin-top:9px;text-align:center;
-}
-.slogan{color:var(--muted);font-size:12px;margin-top:10px}
-.line{
-  height:1px;
-  background:linear-gradient(90deg,transparent,var(--gold),transparent);
-  margin:19px 0;
-}
-.section-title{
-  color:var(--gold-light);font-size:15px;font-weight:bold;
-  margin:22px 2px 12px;
-}
+header{text-align:center;padding:23px 10px 18px}
+.logo{color:var(--light);font-size:30px;font-weight:900;letter-spacing:2px}
+.persian-logo{color:var(--gold);font-size:20px;font-weight:bold;margin-top:8px}
+.slogan{color:var(--muted);font-size:12px;margin-top:9px}
+.line{height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:20px 0}
+.section-title{color:var(--light);font-size:15px;font-weight:bold;margin:22px 2px 12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.card{
-  background:var(--panel);border:1px solid var(--line);
-  border-radius:15px;padding:15px 12px;min-width:0;
-}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px 12px;min-width:0}
 .card.full{grid-column:1/-1}
 .name{color:var(--muted);font-size:12px}
-.price{
-  color:var(--gold-light);font-size:18px;font-weight:800;
-  margin-top:10px;overflow-wrap:anywhere;
-}
+.price{color:var(--light);font-size:18px;font-weight:800;margin-top:10px;overflow-wrap:anywhere}
 .unit{font-size:10px;color:var(--muted);margin-top:6px}
 .source{font-size:10px;color:#9a8964;margin-top:7px}
-.status{
-  color:var(--muted);font-size:11px;text-align:center;
-  margin-top:13px;line-height:1.8
-}
+.status{color:var(--muted);font-size:11px;text-align:center;margin-top:13px;line-height:1.8}
 .error{color:#ff9d85}
 button,.gold-button{
   width:100%;border:0;border-radius:12px;padding:14px;
@@ -67,39 +46,62 @@ button,.gold-button{
   color:#17130b;font-size:14px;font-weight:800;
   cursor:pointer;text-align:center;text-decoration:none;display:block;
 }
-.secondary{
-  background:#25221c;color:var(--gold-light);
-  border:1px solid #62502b;
-}
+.secondary{background:#25221c;color:var(--light);border:1px solid #62502b}
 .store{
-  text-align:center;padding:23px 16px;
+  text-align:center;padding:22px 15px;
   background:linear-gradient(145deg,#252016,#171717);
   border:1px solid #8b6b2e;border-radius:18px;
 }
-.store-title{font-size:20px;color:var(--gold-light);font-weight:900}
+.store-title{font-size:20px;color:var(--light);font-weight:900}
 .store-text{font-size:12px;color:var(--muted);line-height:2;margin:10px 0 16px}
-label{display:block;color:var(--muted);font-size:12px;margin-top:14px}
+label{display:block;color:var(--muted);font-size:12px;margin-top:13px}
 input{
   width:100%;background:#111;border:1px solid #51452e;
-  border-radius:10px;padding:14px;color:white;font-size:16px;
+  border-radius:10px;padding:13px;color:white;font-size:16px;
   margin-top:8px;outline:none;
 }
-.result{
-  margin-top:15px;background:#242016;border:1px solid #8b6b2e;
-  border-radius:13px;padding:15px;
-}
-.result-row{
-  display:flex;justify-content:space-between;gap:10px;
-  margin:10px 0;font-size:13px;
-}
-.result-row strong{color:var(--gold-light);text-align:left}
+.result{margin-top:15px;background:#242016;border:1px solid #8b6b2e;border-radius:13px;padding:15px}
+.result-row{display:flex;justify-content:space-between;gap:10px;margin:10px 0;font-size:13px}
+.result-row strong{color:var(--light);text-align:left}
 .total{border-top:1px solid #66512c;padding-top:13px;margin-top:13px;font-size:16px}
-.actions{display:grid;gap:10px;margin-top:12px}
 .note{color:var(--muted);font-size:11px;line-height:2;margin-top:12px}
-.hidden{display:none}
+.hidden{display:none!important}
 footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2}
+
+/* فروشگاه */
+.products{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.product{
+  background:var(--panel);border:1px solid var(--line);
+  border-radius:15px;overflow:hidden;min-width:0;
+}
+.product-image{
+  width:100%;aspect-ratio:1/1;object-fit:cover;
+  background:#28241b;display:block;
+}
+.image-placeholder{
+  width:100%;aspect-ratio:1/1;background:#242016;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--gold);font-size:34px;
+}
+.product-info{padding:11px}
+.product-name{font-size:13px;font-weight:bold;color:var(--light);line-height:1.8}
+.product-code{font-size:10px;color:var(--muted);margin-top:4px}
+.product-detail{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.9}
+.product-price{color:var(--light);font-size:13px;font-weight:bold;margin-top:10px;line-height:1.9}
+.product input{font-size:13px;padding:10px}
+.product button{padding:11px;font-size:12px;margin-top:9px}
+.product-total{font-size:12px;color:var(--light);margin-top:9px;line-height:1.9}
+.empty{
+  grid-column:1/-1;text-align:center;padding:24px 12px;
+  background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;color:var(--muted);font-size:12px;line-height:2;
+}
+@media(max-width:350px){
+  .products{grid-template-columns:1fr}
+}
 </style>
 </head>
+
 <body>
 <div class="container">
 
@@ -111,8 +113,8 @@ footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2
 </header>
 
 <div class="section-title">تابلو نرخ بازار</div>
-<div class="grid">
 
+<div class="grid">
   <div class="card">
     <div class="name">طلای ۱۸ عیار</div>
     <div class="price" id="gold">در حال دریافت...</div>
@@ -161,7 +163,6 @@ footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2
     <div class="unit">تومان / عدد</div>
     <div class="source">نرخ اعلامی منبع</div>
   </div>
-
 </div>
 
 <div class="status" id="status">در حال دریافت نرخ‌ها...</div>
@@ -178,13 +179,26 @@ footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2
   <input id="wage" inputmode="decimal" placeholder="مثلاً 12">
 
   <button style="margin-top:17px" onclick="calculate()">محاسبه قیمت</button>
-
   <div id="result" class="result hidden"></div>
 
   <div class="note">
     محاسبه بر اساس نرخ طلای ۱۸ عیار نمایش‌داده‌شده است.
     مالیات و هزینه‌های جانبی در محاسبه لحاظ نشده‌اند.
   </div>
+</div>
+
+<div class="line"></div>
+
+<div class="section-title" style="text-align:center">ویترین طلای ساخته فارسی گلد</div>
+
+<div class="status" id="products-status">در حال دریافت محصولات فروشگاه...</div>
+<div class="products" id="products"></div>
+
+<button class="secondary" style="margin-top:12px" onclick="loadProducts()">↻ به‌روزرسانی ویترین</button>
+
+<div class="note">
+  قیمت محصولات بر اساس وزن انتخابی، نرخ روز طلای ۱۸ عیار و درصد اجرت محاسبه می‌شود.
+  قیمت نهایی هنگام سفارش باید با فروشگاه تأیید شود.
 </div>
 
 <div class="line"></div>
@@ -197,7 +211,7 @@ footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2
     عیار ۱۸ و ۲۴ | فاکتور معتبر | ارسال بیمه‌شده
   </div>
   <a class="gold-button" href="https://t.me/+nPgsRVafZwRiMTU0" target="_blank">
-    ✦ ورود به ویترین فروشگاه
+    ✦ ورود به کانال فروشگاه
   </a>
 </div>
 
@@ -214,7 +228,7 @@ footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2
 </div>
 
 <script>
-const tg = window.Telegram && window.Telegram.WebApp;
+const tg=window.Telegram && window.Telegram.WebApp;
 if(tg){
   tg.ready();
   tg.expand();
@@ -224,7 +238,9 @@ if(tg){
   }catch(e){}
 }
 
-const API="https://nerkhara.com/api/v1/latest.json";
+const RATE_API="https://nerkhara.com/api/v1/latest.json";
+const PRODUCTS_API="https://farsigold-api.onrender.com/products";
+const SUPABASE_STORAGE="https://qbgndsrtawfvtbrtbotr.supabase.co/storage/v1/object/public/products/";
 
 const definitions=[
   {id:"gold-18k",element:"gold",key:"gold18"},
@@ -237,6 +253,7 @@ const definitions=[
 ];
 
 let rates={};
+let products=[];
 
 function digits(s){
   return String(s).replace(/[۰-۹٠-٩]/g,c=>
@@ -253,6 +270,23 @@ function numberValue(v){
 
 function fmt(v){
   return Math.round(v).toLocaleString("en-US");
+}
+
+function escapeHTML(value){
+  return String(value??"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[c]);
+}
+
+function imageURL(path){
+  if(!path)return "";
+  const p=String(path);
+  if(/^https:\/\/[^ ]+/i.test(p))return p;
+  return SUPABASE_STORAGE+p.split("/").map(encodeURIComponent).join("/");
 }
 
 function jalaliDate(iso){
@@ -272,7 +306,7 @@ async function loadPrices(){
   status.textContent="در حال دریافت نرخ‌های جدید...";
 
   try{
-    const response=await fetch(API,{cache:"no-store"});
+    const response=await fetch(RATE_API,{cache:"no-store"});
     if(!response.ok)throw new Error("خطا در ارتباط با منبع نرخ");
 
     const data=await response.json();
@@ -294,11 +328,10 @@ async function loadPrices(){
 
         const value=Number(item.price);
 
-        if(Number.isFinite(value) && value>0){
+        if(Number.isFinite(value)&&value>0){
           rates[def.key]=value;
           element.textContent=fmt(value);
           available++;
-
           if(item.updated_utc)stamps.push(item.updated_utc);
         }else{
           element.textContent="نامعتبر";
@@ -317,15 +350,11 @@ async function loadPrices(){
       "نرخ‌های موجود به‌روزرسانی شدند | زمان: "+time+
       " | منبع: نرخ‌آرا";
 
-    if(!rates.gold18){
-      document.getElementById("result").classList.add("hidden");
-    }
+    renderProducts();
 
   }catch(e){
     status.className="status error";
-    status.textContent=
-      "دریافت نرخ با مشکل روبه‌رو شد. دوباره تلاش کنید. "+
-      e.message;
+    status.textContent="دریافت نرخ با مشکل روبه‌رو شد. دوباره تلاش کنید.";
   }
 }
 
@@ -338,12 +367,10 @@ function calculate(){
     alert("وزن معتبر وارد کنید.");
     return;
   }
-
   if(!Number.isFinite(wage)||wage<0||wage>500){
     alert("درصد اجرت باید بین صفر تا ۵۰۰ باشد.");
     return;
   }
-
   if(!rates.gold18){
     alert("نرخ طلای ۱۸ عیار در دسترس نیست.");
     return;
@@ -355,25 +382,146 @@ function calculate(){
 
   result.classList.remove("hidden");
   result.innerHTML=`
-    <div class="result-row">
-      <span>وزن</span><strong>${weight} گرم</strong>
-    </div>
-    <div class="result-row">
-      <span>نرخ هر گرم</span><strong>${fmt(rates.gold18)} تومان</strong>
-    </div>
-    <div class="result-row">
-      <span>قیمت طلای خام</span><strong>${fmt(raw)} تومان</strong>
-    </div>
-    <div class="result-row">
-      <span>اجرت (${wage}٪)</span><strong>${fmt(labor)} تومان</strong>
-    </div>
-    <div class="result-row total">
-      <span>مبلغ نهایی</span><strong>${fmt(total)} تومان</strong>
-    </div>
+    <div class="result-row"><span>وزن</span><strong>${weight} گرم</strong></div>
+    <div class="result-row"><span>نرخ هر گرم</span><strong>${fmt(rates.gold18)} تومان</strong></div>
+    <div class="result-row"><span>قیمت طلای خام</span><strong>${fmt(raw)} تومان</strong></div>
+    <div class="result-row"><span>اجرت (${wage}٪)</span><strong>${fmt(labor)} تومان</strong></div>
+    <div class="result-row total"><span>مبلغ نهایی</span><strong>${fmt(total)} تومان</strong></div>
   `;
 }
 
+async function loadProducts(){
+  const status=document.getElementById("products-status");
+  status.className="status";
+  status.textContent="در حال دریافت محصولات فروشگاه...";
+
+  try{
+    const response=await fetch(PRODUCTS_API,{cache:"no-store"});
+    if(!response.ok)throw new Error("خطا در دریافت محصولات");
+
+    const data=await response.json();
+    products=Array.isArray(data.products)?data.products:[];
+    renderProducts();
+
+    status.textContent=products.length
+      ?products.length+" محصول در ویترین فروشگاه"
+      :"هنوز محصول فعالی در فروشگاه ثبت نشده است.";
+
+  }catch(error){
+    status.className="status error";
+    status.textContent="دریافت محصولات با مشکل روبه‌رو شد. دوباره تلاش کنید.";
+    document.getElementById("products").innerHTML=
+      '<div class="empty">ارتباط با فروشگاه برقرار نشد.</div>';
+  }
+}
+
+function renderProducts(){
+  const container=document.getElementById("products");
+
+  if(!products.length){
+    container.innerHTML=
+      '<div class="empty">هنوز محصولی در ویترین ثبت نشده است.</div>';
+    return;
+  }
+
+  container.innerHTML=products.map((p,index)=>{
+    const min=Number(p.min_weight);
+    const max=Number(p.max_weight);
+    const wage=Number(p.wage_percent);
+    const image=imageURL(p.image_path);
+
+    const valid=Number.isFinite(min)&&Number.isFinite(max)&&
+      Number.isFinite(wage)&&min>0&&max>=min&&wage>=0;
+
+    const imageHTML=image
+      ?`<img class="product-image" src="${escapeHTML(image)}" alt="${escapeHTML(p.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;image-placeholder&quot;>✦</div>'">`
+      :'<div class="image-placeholder">✦</div>';
+
+    return `
+      <div class="product">
+        ${imageHTML}
+        <div class="product-info">
+          <div class="product-name">${escapeHTML(p.name)}</div>
+          <div class="product-code">کد محصول: ${escapeHTML(p.product_code)}</div>
+          <div class="product-detail">
+            عیار: ۱۸<br>
+            وزن: ${valid?min+" تا "+max:"نامشخص"} گرم<br>
+            اجرت: ${valid?wage+"٪":"نامشخص"}
+          </div>
+          <label>وزن انتخابی (گرم)</label>
+          <input
+            class="product-weight"
+            type="number"
+            inputmode="decimal"
+            min="${valid?min:0.01}"
+            max="${valid?max:10000}"
+            step="0.001"
+            value="${valid?min:""}"
+            data-index="${index}"
+            placeholder="وزن را وارد کنید"
+          >
+          <div class="product-price" id="product-price-${index}">
+            ${rates.gold18?"در حال محاسبه...":"منتظر نرخ روز"}
+          </div>
+          <button type="button" data-calc="${index}">محاسبه قیمت محصول</button>
+          <div class="product-total" id="product-total-${index}"></div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  container.querySelectorAll("[data-calc]").forEach(button=>{
+    button.addEventListener("click",()=>{
+      calculateProduct(Number(button.dataset.calc));
+    });
+  });
+
+  container.querySelectorAll(".product-weight").forEach(input=>{
+    input.addEventListener("input",()=>{
+      const index=Number(input.dataset.index);
+      const target=document.getElementById("product-total-"+index);
+      if(target)target.textContent="";
+    });
+  });
+}
+
+function calculateProduct(index){
+  const p=products[index];
+  if(!p)return;
+
+  if(!rates.gold18){
+    alert("ابتدا نرخ طلای ۱۸ عیار را دریافت کنید.");
+    return;
+  }
+
+  const min=Number(p.min_weight);
+  const max=Number(p.max_weight);
+  const wage=Number(p.wage_percent);
+  const input=document.querySelector('[data-index="'+index+'"]');
+  const weight=numberValue(input.value);
+
+  if(!Number.isFinite(weight)||weight<min||weight>max){
+    alert("وزن باید بین "+min+" تا "+max+" گرم باشد.");
+    return;
+  }
+
+  if(!Number.isFinite(wage)||wage<0){
+    alert("درصد اجرت محصول معتبر نیست.");
+    return;
+  }
+
+  const raw=weight*rates.gold18;
+  const labor=raw*wage/100;
+  const total=Math.round(raw+labor);
+
+  document.getElementById("product-total-"+index).innerHTML=
+    "قیمت طلای خام: "+fmt(raw)+" تومان<br>"+
+    "اجرت: "+fmt(labor)+" تومان<br>"+
+    "<strong>قیمت محاسباتی: "+fmt(total)+" تومان</strong>";
+}
+
 loadPrices();
+loadProducts();
 </script>
 </body>
 </html>
