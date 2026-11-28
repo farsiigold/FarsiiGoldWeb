@@ -68,7 +68,7 @@ input{
 .hidden{display:none!important}
 footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2}
 
-/* فروشگاه */
+/* ویترین محصولات */
 .products{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .product{
   background:var(--panel);border:1px solid var(--line);
@@ -87,10 +87,31 @@ footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2
 .product-name{font-size:13px;font-weight:bold;color:var(--light);line-height:1.8}
 .product-code{font-size:10px;color:var(--muted);margin-top:4px}
 .product-detail{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.9}
-.product-price{color:var(--light);font-size:13px;font-weight:bold;margin-top:10px;line-height:1.9}
-.product input{font-size:13px;padding:10px}
-.product button{padding:11px;font-size:12px;margin-top:9px}
-.product-total{font-size:12px;color:var(--light);margin-top:9px;line-height:1.9}
+.product-weight{
+  width:100%;background:#111;border:1px solid #51452e;
+  border-radius:9px;padding:10px;color:white;font-size:14px;margin-top:8px;
+}
+.weight-value{
+  display:flex;justify-content:space-between;align-items:center;
+  gap:5px;margin-top:15px;font-size:11px;color:var(--muted);
+}
+.weight-value strong{font-size:16px;color:var(--light)}
+.weight-range{
+  width:100%;height:8px;padding:0;margin:15px 0 5px;
+  border:0;border-radius:20px;background:#51452e;
+  accent-color:var(--gold);cursor:pointer;
+  direction:rtl;
+}
+.range-limits{
+  display:flex;justify-content:space-between;
+  color:var(--muted);font-size:10px;
+}
+.product-price{
+  color:var(--light);font-size:15px;font-weight:bold;
+  margin-top:15px;line-height:1.9;
+  border-top:1px solid #493a20;padding-top:10px;
+}
+.product-total{font-size:11px;color:var(--muted);margin-top:7px;line-height:2}
 .empty{
   grid-column:1/-1;text-align:center;padding:24px 12px;
   background:var(--panel);border:1px solid var(--line);
@@ -121,42 +142,36 @@ footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2
     <div class="unit">تومان / گرم</div>
     <div class="source">نرخ اعلامی منبع</div>
   </div>
-
   <div class="card">
     <div class="name">طلای آبشده (مثقال)</div>
     <div class="price" id="mesghal">در حال دریافت...</div>
     <div class="unit">تومان / مثقال</div>
     <div class="source">نرخ اعلامی منبع</div>
   </div>
-
   <div class="card">
     <div class="name">دلار آزاد</div>
     <div class="price" id="usd">در حال دریافت...</div>
     <div class="unit">تومان</div>
     <div class="source">نرخ اعلامی منبع</div>
   </div>
-
   <div class="card">
     <div class="name">تتر</div>
     <div class="price" id="usdt">در حال دریافت...</div>
     <div class="unit">تومان</div>
     <div class="source">نرخ اعلامی منبع</div>
   </div>
-
   <div class="card">
     <div class="name">سکه تمام امامی</div>
     <div class="price" id="emami">در حال دریافت...</div>
     <div class="unit">تومان / عدد</div>
     <div class="source">نرخ اعلامی منبع</div>
   </div>
-
   <div class="card">
     <div class="name">نیم سکه</div>
     <div class="price" id="half">در حال دریافت...</div>
     <div class="unit">تومان / عدد</div>
     <div class="source">نرخ اعلامی منبع</div>
   </div>
-
   <div class="card full">
     <div class="name">ربع سکه</div>
     <div class="price" id="quarter">در حال دریافت...</div>
@@ -190,7 +205,6 @@ footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2
 <div class="line"></div>
 
 <div class="section-title" style="text-align:center">ویترین طلای ساخته فارسی گلد</div>
-
 <div class="status" id="products-status">در حال دریافت محصولات فروشگاه...</div>
 <div class="products" id="products"></div>
 
@@ -272,6 +286,13 @@ function fmt(v){
   return Math.round(v).toLocaleString("en-US");
 }
 
+function fmtWeight(v){
+  return Number(v).toLocaleString("fa-IR",{
+    minimumFractionDigits:2,
+    maximumFractionDigits:2
+  });
+}
+
 function escapeHTML(value){
   return String(value??"").replace(/[&<>"']/g,c=>({
     "&":"&amp;",
@@ -350,7 +371,8 @@ async function loadPrices(){
       "نرخ‌های موجود به‌روزرسانی شدند | زمان: "+time+
       " | منبع: نرخ‌آرا";
 
-    renderProducts();
+    // با تغییر نرخ، قیمت محصولات بدون پاک شدن وزن انتخابی تازه می‌شود
+    products.forEach((p,index)=>updateProduct(index));
 
   }catch(e){
     status.className="status error";
@@ -424,6 +446,12 @@ function renderProducts(){
     return;
   }
 
+  // وزن‌های قبلی را هنگام بازسازی کارت‌ها نگه می‌داریم
+  const previousWeights={};
+  container.querySelectorAll(".product-weight").forEach(input=>{
+    previousWeights[input.dataset.index]=input.value;
+  });
+
   container.innerHTML=products.map((p,index)=>{
     const min=Number(p.min_weight);
     const max=Number(p.max_weight);
@@ -432,6 +460,12 @@ function renderProducts(){
 
     const valid=Number.isFinite(min)&&Number.isFinite(max)&&
       Number.isFinite(wage)&&min>0&&max>=min&&wage>=0;
+
+    let selected=valid?min:"";
+    if(valid && previousWeights[index]!==undefined){
+      const old=numberValue(previousWeights[index]);
+      if(Number.isFinite(old)&&old>=min&&old<=max)selected=old;
+    }
 
     const imageHTML=image
       ?`<img class="product-image" src="${escapeHTML(image)}" alt="${escapeHTML(p.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;image-placeholder&quot;>✦</div>'">`
@@ -443,70 +477,131 @@ function renderProducts(){
         <div class="product-info">
           <div class="product-name">${escapeHTML(p.name)}</div>
           <div class="product-code">کد محصول: ${escapeHTML(p.product_code)}</div>
+
           <div class="product-detail">
             عیار: ۱۸<br>
-            وزن: ${valid?min+" تا "+max:"نامشخص"} گرم<br>
+            بازه وزن: ${valid?fmtWeight(min)+" تا "+fmtWeight(max):"نامشخص"} گرم<br>
             اجرت: ${valid?wage+"٪":"نامشخص"}
           </div>
+
           <label>وزن انتخابی (گرم)</label>
+
           <input
             class="product-weight"
             type="number"
             inputmode="decimal"
             min="${valid?min:0.01}"
             max="${valid?max:10000}"
-            step="0.001"
-            value="${valid?min:""}"
+            step="0.01"
+            value="${valid?selected:""}"
             data-index="${index}"
             placeholder="وزن را وارد کنید"
           >
+
+          <div class="weight-value">
+            <span>وزن انتخاب‌شده</span>
+            <strong id="weight-label-${index}">${valid?fmtWeight(selected)+" گرم":"نامشخص"}</strong>
+          </div>
+
+          <input
+            class="weight-range"
+            type="range"
+            min="${valid?min:0.01}"
+            max="${valid?max:10000}"
+            step="0.01"
+            value="${valid?selected:min}"
+            data-index="${index}"
+            aria-label="انتخاب وزن محصول"
+            ${valid?"":"disabled"}
+          >
+
+          <div class="range-limits">
+            <span>${valid?fmtWeight(min):"—"} گرم</span>
+            <span>${valid?fmtWeight(max):"—"} گرم</span>
+          </div>
+
           <div class="product-price" id="product-price-${index}">
             ${rates.gold18?"در حال محاسبه...":"منتظر نرخ روز"}
           </div>
-          <button type="button" data-calc="${index}">محاسبه قیمت محصول</button>
+
           <div class="product-total" id="product-total-${index}"></div>
         </div>
       </div>
     `;
   }).join("");
 
-  container.querySelectorAll("[data-calc]").forEach(button=>{
-    button.addEventListener("click",()=>{
-      calculateProduct(Number(button.dataset.calc));
+  // حرکت کشویی و ورود دستی هر دو قیمت را همان لحظه تغییر می‌دهند
+  container.querySelectorAll(".weight-range").forEach(input=>{
+    input.addEventListener("input",()=>{
+      updateProduct(Number(input.dataset.index),"range");
     });
   });
 
   container.querySelectorAll(".product-weight").forEach(input=>{
     input.addEventListener("input",()=>{
-      const index=Number(input.dataset.index);
-      const target=document.getElementById("product-total-"+index);
-      if(target)target.textContent="";
+      updateProduct(Number(input.dataset.index),"manual");
     });
   });
+
+  products.forEach((p,index)=>updateProduct(index));
 }
 
-function calculateProduct(index){
+function updateProduct(index,source){
   const p=products[index];
   if(!p)return;
-
-  if(!rates.gold18){
-    alert("ابتدا نرخ طلای ۱۸ عیار را دریافت کنید.");
-    return;
-  }
 
   const min=Number(p.min_weight);
   const max=Number(p.max_weight);
   const wage=Number(p.wage_percent);
-  const input=document.querySelector('[data-index="'+index+'"]');
-  const weight=numberValue(input.value);
+
+  const numberInput=document.querySelector(
+    '.product-weight[data-index="'+index+'"]'
+  );
+  const rangeInput=document.querySelector(
+    '.weight-range[data-index="'+index+'"]'
+  );
+
+  const priceElement=document.getElementById("product-price-"+index);
+  const totalElement=document.getElementById("product-total-"+index);
+  const weightLabel=document.getElementById("weight-label-"+index);
+
+  if(!numberInput||!rangeInput||!priceElement||!totalElement)return;
+
+  let weight;
+
+  if(source==="range"){
+    weight=Number(rangeInput.value);
+    numberInput.value=weight.toFixed(2);
+  }else{
+    weight=numberValue(numberInput.value);
+
+    if(Number.isFinite(weight)&&weight>=min&&weight<=max){
+      rangeInput.value=weight;
+    }
+  }
+
+  if(weightLabel){
+    weightLabel.textContent=
+      Number.isFinite(weight)&&weight>0
+      ?fmtWeight(weight)+" گرم"
+      :"وزن نامعتبر";
+  }
 
   if(!Number.isFinite(weight)||weight<min||weight>max){
-    alert("وزن باید بین "+min+" تا "+max+" گرم باشد.");
+    priceElement.textContent="وزن باید بین "+fmtWeight(min)+" تا "+fmtWeight(max)+" گرم باشد.";
+    totalElement.textContent="";
     return;
   }
 
   if(!Number.isFinite(wage)||wage<0){
-    alert("درصد اجرت محصول معتبر نیست.");
+    priceElement.textContent="درصد اجرت محصول معتبر نیست.";
+    totalElement.textContent="";
+    return;
+  }
+
+  if(!rates.gold18){
+    priceElement.textContent="منتظر دریافت نرخ طلای ۱۸ عیار";
+    totalElement.textContent="";
     return;
   }
 
@@ -514,10 +609,12 @@ function calculateProduct(index){
   const labor=raw*wage/100;
   const total=Math.round(raw+labor);
 
-  document.getElementById("product-total-"+index).innerHTML=
+  priceElement.textContent="قیمت محاسباتی: "+fmt(total)+" تومان";
+
+  totalElement.innerHTML=
     "قیمت طلای خام: "+fmt(raw)+" تومان<br>"+
-    "اجرت: "+fmt(labor)+" تومان<br>"+
-    "<strong>قیمت محاسباتی: "+fmt(total)+" تومان</strong>";
+    "اجرت ("+wage+"٪): "+fmt(labor)+" تومان<br>"+
+    "نرخ هر گرم: "+fmt(rates.gold18)+" تومان";
 }
 
 loadPrices();
