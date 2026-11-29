@@ -17,8 +17,21 @@ button.secondary,.secondary{background:#25221c;color:var(--light);border:1px sol
 label{display:block;color:var(--muted);font-size:12px;margin-top:12px}input,select{width:100%;background:#111;border:1px solid #51452e;border-radius:10px;padding:12px;color:white;font-size:15px;margin-top:7px;outline:none}
 .result{margin-top:15px;background:#242016;border:1px solid #8b6b2e;border-radius:13px;padding:15px}.result-row{display:flex;justify-content:space-between;gap:10px;margin:10px 0;font-size:13px}.result-row strong{color:var(--light);text-align:left}.total{border-top:1px solid #66512c;padding-top:13px;margin-top:13px;font-size:16px}.note{color:var(--muted);font-size:11px;line-height:2;margin-top:12px}.hidden{display:none!important}footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2}
 .products{display:grid;grid-template-columns:1fr 1fr;gap:11px}.product{background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden;min-width:0}.product-image,.image-placeholder{width:100%;aspect-ratio:1/1;object-fit:cover;background:#242016;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:34px}.product-info{padding:11px}.product-name{font-size:13px;font-weight:bold;color:var(--light);line-height:1.8}.product-code,.product-detail,.product-total{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.9}.product-weight{margin-top:7px}.weight-value{display:flex;justify-content:space-between;gap:5px;margin-top:12px;font-size:11px;color:var(--muted)}.weight-value strong{font-size:15px;color:var(--light)}.weight-range{height:8px;padding:0;margin:13px 0 5px;accent-color:var(--gold)}.range-limits{display:flex;justify-content:space-between;color:var(--muted);font-size:10px}.product-price{color:var(--light);font-size:14px;font-weight:bold;margin-top:13px;line-height:1.9;border-top:1px solid var(--line);padding-top:9px}.empty{grid-column:1/-1;text-align:center;padding:24px 12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--muted);font-size:12px;line-height:2}
-.admin-panel{background:#191710;border:1px solid #8b6b2e;border-radius:16px;padding:14px;margin-top:12px}.admin-panel h3{color:var(--light);font-size:15px;margin:3px 0 10px}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.admin-grid .wide{grid-column:1/-1}.admin-list{display:grid;gap:9px;margin-top:12px}.admin-item{background:#242016;border:1px solid #493a20;border-radius:11px;padding:11px;font-size:12px;line-height:1.9}.admin-actions{display:flex;gap:7px;margin-top:8px}.admin-actions button{flex:1}.admin-status{font-size:11px;line-height:1.8;color:var(--muted);margin:8px 0}.admin-status.error{color:#ff9d85}.admin-status.ok{color:#b9d8a4}.tryon-panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px}.tryon-result{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.tryon-result img{width:100%;border-radius:12px;border:1px solid var(--line)}.tryon-help{font-size:11px;color:var(--muted);line-height:2}.category-chip{display:inline-block;color:var(--gold);font-size:10px;margin:4px 0}
+.admin-panel{background:#191710;border:1px solid #8b6b2e;border-radius:16px;padding:14px;margin-top:12px}.admin-panel h3{color:var(--light);font-size:15px;margin:3px 0 10px}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.admin-grid .wide{grid-column:1/-1}.admin-list{display:grid;gap:9px;margin-top:12px}.admin-item{background:#242016;border:1px solid #493a20;border-radius:11px;padding:11px;font-size:12px;line-height:1.9}.admin-actions{display:flex;gap:7px;margin-top:8px}.admin-actions button{flex:1}.admin-status{font-size:11px;line-height:1.8;color:var(--muted);margin:8px 0}.admin-status.error{color:#ff9d85}.admin-status.ok{color:#b9d8a4}
 @media(max-width:360px){.products{grid-template-columns:1fr}.admin-grid{grid-template-columns:1fr}.admin-grid .wide{grid-column:auto}}
+
+.tryon-panel{background:#191710;border:1px solid #8b6b2e;border-radius:16px;padding:14px;margin-top:12px}
+.tryon-panel h3{color:var(--light);font-size:15px;margin:3px 0 10px}
+.tryon-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tryon-grid .wide{grid-column:1/-1}
+.tryon-panel input,.tryon-panel select{width:100%;background:#111;border:1px solid #51452e;border-radius:10px;padding:12px;color:white;font-size:14px;margin-top:7px}
+.tryon-hint{font-size:11px;line-height:1.9;color:var(--muted);margin-top:10px}
+.tryon-status{font-size:12px;line-height:1.9;color:var(--muted);margin:12px 0}
+.tryon-results{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.tryon-result{min-width:0;background:#242016;border:1px solid #66512c;border-radius:12px;padding:8px}
+.tryon-result img{width:100%;display:block;aspect-ratio:3/4;object-fit:contain;background:#111;border-radius:8px}
+.tryon-result a{display:block;color:var(--light);font-size:11px;text-align:center;margin-top:8px;text-decoration:none}
+@media(max-width:360px){.tryon-grid{grid-template-columns:1fr}.tryon-grid .wide{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -45,18 +58,6 @@ label{display:block;color:var(--muted);font-size:12px;margin-top:12px}input,sele
 <div class="note">محاسبه بر اساس نرخ طلای ۱۸ عیار نمایش‌داده‌شده است. مالیات و هزینه‌های جانبی در محاسبه لحاظ نشده‌اند.</div>
 </div>
 
-<div class="line"></div><div class="section-title">تست مجازی طلا</div>
-<div class="tryon-panel">
- <div class="tryon-help" id="tryon-quota">سهمیه رایگان روزانه: ۴ واحد تهران | تست عادی: ۱ واحد | سرویس: ۲ واحد</div>
- <label for="tryon-category">نوع تست</label><select id="tryon-category" onchange="refreshTryonProducts()"><option value="ring">انگشتر</option><option value="bracelet">دستبند</option><option value="earring">گوشواره</option><option value="necklace">توگردنی</option><option value="set">سرویس (گوشواره + توگردنی)</option></select>
- <label for="tryon-product">انتخاب محصول</label><select id="tryon-product"><option value="">ابتدا ویترین بارگذاری شود</option></select>
- <label for="tryon-photo">عکس دست یا چهره (JPG / PNG، حداکثر ۱۰ مگابایت)</label><input id="tryon-photo" type="file" accept="image/jpeg,image/png" capture="user">
- <div class="tryon-help" id="tryon-photo-help">برای انگشتر و دستبند، دست و مچ واضح باشد. برای گوشواره، سرویس و توگردنی، صورت و گردن واضح و نور مناسب باشد.</div>
- <button id="tryon-submit" style="margin-top:14px" onclick="submitTryon()">شروع تست مجازی</button>
- <div class="status" id="tryon-status">برای شروع، نوع و محصول را انتخاب و عکس را بارگذاری کنید.</div>
- <div id="tryon-results" class="tryon-result"></div>
-</div>
-
 <div class="line"></div><div class="section-title" style="text-align:center">ویترین طلای ساخته فارسی گلد</div>
 <div class="status" id="products-status">در حال دریافت محصولات فروشگاه...</div><div class="products" id="products"></div>
 <button class="secondary" style="margin-top:12px" onclick="loadProducts()">↻ به‌روزرسانی ویترین</button>
@@ -69,91 +70,125 @@ label{display:block;color:var(--muted);font-size:12px;margin-top:12px}input,sele
 <h3>افزودن / ویرایش محصول</h3>
 <div class="admin-grid">
   <div class="wide"><label for="admin-name">نام محصول</label><input id="admin-name" maxlength="120" placeholder="مثلاً دستبند ظریف"></div>
-  <div class="wide"><label for="admin-category">دسته محصول</label><select id="admin-category"><option value="ring">انگشتر</option><option value="bracelet">دستبند</option><option value="earring">گوشواره</option><option value="necklace">توگردنی</option><option value="set">سرویس</option></select></div>
-  <div class="wide hidden" id="admin-set-parts"><label for="admin-set-earring">محصول گوشواره سرویس</label><select id="admin-set-earring"></select><label for="admin-set-necklace">محصول توگردنی سرویس</label><select id="admin-set-necklace"></select></div>
   <div><label for="admin-min">حداقل وزن (گرم)</label><input id="admin-min" type="number" min="0.01" step="0.01" placeholder="2"></div>
   <div><label for="admin-max">حداکثر وزن (گرم)</label><input id="admin-max" type="number" min="0.01" step="0.01" placeholder="5"></div>
   <div><label for="admin-wage">درصد اجرت</label><input id="admin-wage" type="number" min="0" step="0.1" placeholder="12"></div>
-  <div><label for="admin-image">عکس محصول (حداکثر ۵ مگابایت)</label><input id="admin-image" type="file" accept="image/jpeg,image/png,image/webp"></div>
+  <div><label for="admin-image">عکس محصول</label><input id="admin-image" type="file" accept="image/*"></div>
 </div>
-<div class="admin-status" id="admin-form-status">برای محصول جدید، کد به‌صورت خودکار ساخته می‌شود.</div>
-<div class="admin-actions"><button id="admin-save" onclick="saveProduct()">ثبت محصول</button><button class="secondary" onclick="resetAdminForm()">پاک‌کردن فرم</button></div>
-<div class="section-title">فهرست محصولات و کنترل وضعیت</div>
-<div id="admin-products" class="admin-list"><div class="admin-item">در حال دریافت فهرست...</div></div>
+<button id="admin-save" style="margin-top:14px" onclick="saveProduct()">ثبت محصول</button>
+<button class="secondary" style="margin-top:8px" onclick="resetAdminForm()">پاک‌کردن فرم</button>
+<div class="admin-status" id="admin-form-status"></div>
+<h3 style="margin-top:20px">فهرست محصولات</h3>
+<div class="admin-list" id="admin-products"></div>
+<button class="secondary" style="margin-top:10px" onclick="loadAdminProducts()">↻ به‌روزرسانی فهرست</button>
 </div>
 
-<div class="line"></div><div class="section-title" style="text-align:center">فروشگاه فارسی گلد</div>
-<div class="store"><div class="store-title">FARSII GOLD</div><div class="store-text">ویترین طلای ساخته با قیمت شفاف<br>عیار ۱۸ و ۲۴ | فاکتور معتبر | ارسال بیمه‌شده</div><a class="gold-button" href="https://t.me/+nPgsRVafZwRiMTU0" target="_blank">✦ ورود به کانال فروشگاه</a></div>
-<div class="section-title">ارتباط با فارسی گلد</div><a class="gold-button secondary" href="https://t.me/farsiigold" target="_blank">☎ ارتباط با پشتیبانی</a>
-<footer>FARSII GOLD<br>طلای ساخته با قیمت شفاف</footer>
+<!-- تست مجازی هوشمند -->
+<div class="line"></div>
+<div class="section-title">تست مجازی هوشمند طلا</div>
+<div class="tryon-panel">
+<h3>محصول موردنظر را انتخاب کنید</h3>
+<div class="tryon-grid">
+  <div class="wide">
+    <label for="tryon-category">نوع محصول</label>
+    <select id="tryon-category" onchange="updateTryonProducts()">
+      <option value="ring">انگشتر</option>
+      <option value="bracelet">دستبند</option>
+      <option value="earring">گوشواره</option>
+      <option value="necklace">توگردنی</option>
+      <option value="set">سرویس (گوشواره + توگردنی)</option>
+    </select>
+  </div>
+  <div class="wide">
+    <label for="tryon-product">انتخاب محصول</label>
+    <select id="tryon-product"><option value="">ابتدا محصولات را دریافت کنید</option></select>
+  </div>
+  <div id="tryon-finger-wrap">
+    <label for="tryon-finger">انگشت موردنظر</label>
+    <select id="tryon-finger">
+      <option value="ring">انگشت حلقه</option>
+      <option value="index">انگشت اشاره</option>
+      <option value="middle">انگشت وسط</option>
+      <option value="little">انگشت کوچک</option>
+      <option value="thumb">شست</option>
+    </select>
+  </div>
+  <div id="tryon-location-wrap">
+    <label for="tryon-location">محل قرارگیری انگشتر</label>
+    <select id="tryon-location">
+      <option value="left">دست چپ</option>
+      <option value="right">دست راست</option>
+    </select>
+  </div>
+  <div class="wide">
+    <label for="tryon-photo">آپلود عکس</label>
+    <input id="tryon-photo" type="file" accept="image/jpeg,image/png">
+  </div>
+</div>
+<div class="tryon-hint">عکس واضح و با نور مناسب انتخاب کنید. برای انگشتر، دست و انگشت موردنظر باید مشخص باشد. حداکثر حجم عکس ۱۰ مگابایت است.</div>
+<button id="tryon-submit" style="margin-top:14px" onclick="submitVirtualTryon()">شروع تست مجازی</button>
+<div id="tryon-status" class="tryon-status"></div>
+<div id="tryon-results" class="tryon-results"></div>
+</div>
+
+<footer>فارسی گلد | فروش طلای ساخته با قیمت شفاف</footer>
 </div>
 
 <script>
-"use strict";
-const tg=window.Telegram&&window.Telegram.WebApp;
-if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#101010");tg.setBackgroundColor("#101010");}catch(e){}}
 const API_BASE="https://farsigold-api.onrender.com";
-const RATE_API="https://nerkhara.com/api/v1/latest.json";
-const PRODUCTS_API=API_BASE+"/products";
-const SUPABASE_STORAGE="https://qbgndsrtawfvtbrtbotr.supabase.co/storage/v1/object/public/products/";
-const definitions=[
-{id:"gold-18k",element:"gold",key:"gold18"},{id:"gold-mesghal",element:"mesghal",key:"mesghal"},
-{id:"usd",element:"usd",key:"usd"},{id:"usdt",element:"usdt",key:"usdt"},
-{id:"coin-emami",element:"emami",key:"emami"},{id:"coin-half",element:"half",key:"half"},
-{id:"coin-quarter",element:"quarter",key:"quarter"}];
-let rates={},products=[],editingProductId=null,adminInitData="";
-const categoryNames={ring:"انگشتر",bracelet:"دستبند",earring:"گوشواره",necklace:"توگردنی",set:"سرویس"};
-function categoryLabel(p){return categoryNames[p.category||"ring"]||"انگشتر";}
-function refreshTryonProducts(){
- const cat=document.getElementById("tryon-category").value,sel=document.getElementById("tryon-product");
- const list=products.filter(p=>p.is_active!==false&&(p.category||"ring")===cat);
- sel.innerHTML=list.length?list.map(p=>`<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} - کد ${escapeHTML(p.product_code)}</option>`).join(""):'<option value="">محصول فعالی در این دسته نیست</option>';
- const help=document.getElementById("tryon-photo-help");help.textContent=(cat==="ring"?"عکس پشت دست با انگشتان واضح و انگشترپذیر باشد.":cat==="bracelet"?"عکس مچ دست واضح باشد و دستبند یا ساعت دیگری روی مچ نباشد.":"عکس روبه‌رو با گوش‌ها و گردن واضح، نور مناسب و موهای کنار گوش جمع‌شده باشد.");
-}
-async function submitTryon(){
- const category=document.getElementById("tryon-category").value,productId=document.getElementById("tryon-product").value,file=document.getElementById("tryon-photo").files[0],status=document.getElementById("tryon-status"),btn=document.getElementById("tryon-submit"),results=document.getElementById("tryon-results");
- if(!tg||!tg.initData){status.textContent="برای تست مجازی، فروشگاه را از داخل ربات تلگرام باز کنید.";return;}
- if(!productId){status.textContent="برای این دسته محصولی ثبت نشده است.";return;}
- if(!file){status.textContent="لطفاً عکس خود را انتخاب کنید.";return;}
- if(file.size>10*1024*1024||!['image/jpeg','image/png'].includes(file.type)){status.textContent="عکس باید JPG یا PNG و حداکثر ۱۰ مگابایت باشد.";return;}
- btn.disabled=true;btn.textContent="در حال پردازش...";status.textContent="عکس در حال ارسال و پردازش است؛ لطفاً صفحه را نبندید.";results.innerHTML="";
- try{const fd=new FormData();fd.append("product_id",productId);fd.append("file",file);const r=await fetch(API_BASE+"/tryon/"+category,{method:"POST",headers:{"X-Telegram-Init-Data":tg.initData},body:fd});const d=await r.json().catch(()=>({}));if(!r.ok){const msg=typeof d.detail==="string"?d.detail:(d.detail&&d.detail.message)||"تست مجازی ناموفق بود.";throw Error(msg);}
- const items=Object.entries(d.results||{});results.innerHTML=items.map(([k,v])=>`<div><div class="category-chip">${categoryNames[k]||k}</div><img src="${escapeHTML(v.result_url)}" alt="نتیجه تست ${categoryNames[k]||k}"></div>`).join("");status.textContent="تست مجازی انجام شد. واحد مصرفی: "+d.units_used;
- }catch(e){status.textContent=e.message;}finally{btn.disabled=false;btn.textContent="شروع تست مجازی";}
-}
-function digits(s){return String(s).replace(/[۰-۹٠-٩]/g,c=>"01234567890123456789"["۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(c)]);}
-function numberValue(v){return Number(digits(v).replace(/[,\s٬]/g,"").replace("٫","."));}
-function fmt(v){return Math.round(v).toLocaleString("en-US");}
-function fmtWeight(v){return Number(v).toLocaleString("fa-IR",{minimumFractionDigits:2,maximumFractionDigits:2});}
-function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function imageURL(path){if(!path)return "";const p=String(path);if(/^https:\/\/[^ ]+/i.test(p))return p;return SUPABASE_STORAGE+p.split("/").map(encodeURIComponent).join("/");}
-function setStatus(id,message,type=""){const el=document.getElementById(id);if(!el)return;el.textContent=message;el.className=(id==="admin-access-status"?"status ":"admin-status ")+type;}
+const PRICE_URL="https://nerkhara.com/api/v1/latest.json";
+const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
+if(tg){tg.ready();tg.expand();}
+let rates={gold18:0,mesghal:0,usd:0,usdt:0,emami:0,half:0,quarter:0};
+let products=[];
+let adminInitData="";
+let editingProductId=null;
+
+function fmt(n){return Number(n||0).toLocaleString("en-US",{maximumFractionDigits:0});}
+function fmtWeight(n){return Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});}
+function numberValue(v){if(v===null||v===undefined||v==="")return NaN;return Number(String(v).replace(/,/g,"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)));}
+function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function setStatus(id,message,type=""){const el=document.getElementById(id);if(!el)return;el.textContent=message;el.className=(id.includes("admin")?"admin-status":"status")+(type?" "+type:"");}
+function imageURL(path){if(!path)return"";if(/^https?:\/\//i.test(path))return path;return API_BASE+"/storage/"+String(path).replace(/^\/+/,"");}
+
 async function loadPrices(){
- const status=document.getElementById("status");status.className="status";status.textContent="در حال دریافت نرخ‌های جدید...";
- try{const response=await fetch(RATE_API,{cache:"no-store"});if(!response.ok)throw Error("rate");const data=await response.json();const items={};(data.items||[]).forEach(x=>items[x.id]=x);let available=0;let stamps=[];
- definitions.forEach(def=>{const item=items[def.id],el=document.getElementById(def.element);if(item&&item.price!==null&&item.price!==undefined&&item.stale!==true){const value=Number(item.price);if(Number.isFinite(value)&&value>0){rates[def.key]=value;el.textContent=fmt(value);available++;if(item.updated_utc)stamps.push(item.updated_utc);}else el.textContent="نامعتبر";}else el.textContent="فعلاً موجود نیست";});
- if(!available)throw Error("no rates");stamps.sort();let time="نامشخص";if(stamps.length){try{time=new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"medium",timeZone:"Asia/Tehran"}).format(new Date(stamps[0]));}catch(e){}}
- status.textContent="نرخ‌های موجود به‌روزرسانی شدند | زمان: "+time+" | منبع: نرخ‌آرا";products.forEach((p,i)=>updateProduct(i));
- }catch(e){status.className="status error";status.textContent="دریافت نرخ با مشکل روبه‌رو شد. دوباره تلاش کنید.";}
+ const status=document.getElementById("status");status.textContent="در حال دریافت نرخ‌ها...";
+ try{
+  const r=await fetch(PRICE_URL,{cache:"no-store"});if(!r.ok)throw Error("price source");
+  const d=await r.json();
+  const raw=d.data||d.rates||d;
+  const pick=(...keys)=>{for(const k of keys){const x=raw[k]??d[k];if(x!==undefined&&x!==null){const n=Number(String(x).replace(/,/g,""));if(Number.isFinite(n)&&n>0)return n;}}return 0;};
+  rates.gold18=pick("gold_18","gold18","geram18","18ayar","gold18_price");
+  rates.mesghal=pick("mesghal","mithqal","mesghal_price");
+  rates.usd=pick("usd","dollar","usd_price");
+  rates.usdt=pick("usdt","tether","usdt_price");
+  rates.emami=pick("emami","sekke_emami","coin_emami");
+  rates.half=pick("half","nim","half_coin");
+  rates.quarter=pick("quarter","rob","quarter_coin");
+  const ids={gold:"gold18",mesghal:"mesghal",usd:"usd",usdt:"usdt",emami:"emami",half:"half",quarter:"quarter"};
+  Object.entries(ids).forEach(([id,key])=>document.getElementById(id).textContent=rates[key]?fmt(rates[key]):"ناموجود");
+  status.textContent="آخرین دریافت نرخ‌ها: "+new Date().toLocaleTimeString("fa-IR");
+  renderProducts();
+ }catch(e){status.className="status error";status.textContent="دریافت نرخ بازار ناموفق بود. اتصال اینترنت یا منبع نرخ را بررسی کنید.";}
 }
 function calculate(){
- const weight=numberValue(document.getElementById("weight").value),wage=numberValue(document.getElementById("wage").value),result=document.getElementById("result");
- if(!Number.isFinite(weight)||weight<=0||weight>10000){alert("وزن معتبر وارد کنید.");return;}
- if(!Number.isFinite(wage)||wage<0||wage>500){alert("درصد اجرت باید بین صفر تا ۵۰۰ باشد.");return;}
- if(!rates.gold18){alert("نرخ طلای ۱۸ عیار در دسترس نیست.");return;}
- const raw=weight*rates.gold18,labor=raw*wage/100,total=Math.round(raw+labor);result.classList.remove("hidden");
- result.innerHTML=`<div class="result-row"><span>وزن</span><strong>${weight} گرم</strong></div><div class="result-row"><span>نرخ هر گرم</span><strong>${fmt(rates.gold18)} تومان</strong></div><div class="result-row"><span>قیمت طلای خام</span><strong>${fmt(raw)} تومان</strong></div><div class="result-row"><span>اجرت (${wage}٪)</span><strong>${fmt(labor)} تومان</strong></div><div class="result-row total"><span>مبلغ نهایی</span><strong>${fmt(total)} تومان</strong></div>`;
+ const w=numberValue(document.getElementById("weight").value),wage=numberValue(document.getElementById("wage").value),box=document.getElementById("result");
+ if(!Number.isFinite(w)||w<=0||!Number.isFinite(wage)||wage<0){box.classList.remove("hidden");box.textContent="وزن و درصد اجرت را صحیح وارد کنید.";return;}
+ if(!rates.gold18){box.classList.remove("hidden");box.textContent="نرخ طلای ۱۸ عیار دریافت نشده است.";return;}
+ const raw=w*rates.gold18,labor=raw*wage/100,total=Math.round(raw+labor);
+ box.classList.remove("hidden");
+ box.innerHTML=`<div class="result-row"><span>قیمت طلای خام</span><strong>${fmt(raw)} تومان</strong></div><div class="result-row"><span>اجرت (${wage}٪)</span><strong>${fmt(labor)} تومان</strong></div><div class="result-row total"><span>جمع کل</span><strong>${fmt(total)} تومان</strong></div>`;
 }
 async function loadProducts(){
- const status=document.getElementById("products-status");status.className="status";status.textContent="در حال دریافت محصولات فروشگاه...";
- try{const r=await fetch(PRODUCTS_API,{cache:"no-store"});if(!r.ok)throw Error("products");const data=await r.json();products=Array.isArray(data.products)?data.products:[];renderProducts();refreshTryonProducts();refreshAdminCategoryFields();status.textContent=products.length?products.length+" محصول در ویترین فروشگاه":"هنوز محصول فعالی در فروشگاه ثبت نشده است.";}
+ const status=document.getElementById("products-status");status.textContent="در حال دریافت محصولات...";
+ try{const r=await fetch(API_BASE+"/products",{cache:"no-store"});if(!r.ok)throw Error("products");const data=await r.json();products=Array.isArray(data.products)?data.products:[];renderProducts();updateTryonProducts();status.textContent=products.length?products.length+" محصول در ویترین فروشگاه":"هنوز محصول فعالی در فروشگاه ثبت نشده است.";}
  catch(e){status.className="status error";status.textContent="دریافت محصولات با مشکل روبه‌رو شد. دوباره تلاش کنید.";document.getElementById("products").innerHTML='<div class="empty">ارتباط با فروشگاه برقرار نشد.</div>';}
 }
 function renderProducts(){
  const container=document.getElementById("products");if(!products.length){container.innerHTML='<div class="empty">هنوز محصولی در ویترین ثبت نشده است.</div>';return;}
  container.innerHTML=products.map((p,i)=>{const min=Number(p.min_weight),max=Number(p.max_weight),wage=Number(p.wage_percent),valid=Number.isFinite(min)&&Number.isFinite(max)&&min>0&&max>=min&&Number.isFinite(wage)&&wage>=0;const img=imageURL(p.image_path);
  const image=img?`<img class="product-image" src="${escapeHTML(img)}" alt="${escapeHTML(p.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;image-placeholder&quot;>✦</div>'">`:'<div class="image-placeholder">✦</div>';
- return `<div class="product">${image}<div class="product-info"><div class="product-name">${escapeHTML(p.name)}</div><div class="product-code">کد محصول: ${escapeHTML(p.product_code)} | ${categoryLabel(p)}</div><div class="product-detail">عیار: ۱۸<br>بازه وزن: ${valid?fmtWeight(min)+" تا "+fmtWeight(max):"نامشخص"} گرم<br>اجرت: ${valid?wage+"٪":"نامشخص"}</div><label>وزن انتخابی (گرم)</label><input class="product-weight" type="number" inputmode="decimal" min="${valid?min:0.01}" max="${valid?max:10000}" step="0.01" value="${valid?min:""}" data-index="${i}" placeholder="وزن را وارد کنید"><div class="weight-value"><span>وزن انتخاب‌شده</span><strong id="weight-label-${i}">${valid?fmtWeight(min)+" گرم":"نامشخص"}</strong></div><input class="weight-range" type="range" min="${valid?min:0.01}" max="${valid?max:10000}" step="0.01" value="${valid?min:0.01}" data-index="${i}" ${valid?"":"disabled"}><div class="range-limits"><span>${valid?fmtWeight(min):"—"} گرم</span><span>${valid?fmtWeight(max):"—"} گرم</span></div><div class="product-price" id="product-price-${i}">منتظر نرخ روز</div><div class="product-total" id="product-total-${i}"></div></div></div>`;
+ return `<div class="product">${image}<div class="product-info"><div class="product-name">${escapeHTML(p.name)}</div><div class="product-code">کد محصول: ${escapeHTML(p.product_code)}</div><div class="product-detail">عیار: ۱۸<br>بازه وزن: ${valid?fmtWeight(min)+" تا "+fmtWeight(max):"نامشخص"} گرم<br>اجرت: ${valid?wage+"٪":"نامشخص"}</div><label>وزن انتخابی (گرم)</label><input class="product-weight" type="number" inputmode="decimal" min="${valid?min:0.01}" max="${valid?max:10000}" step="0.01" value="${valid?min:""}" data-index="${i}" placeholder="وزن را وارد کنید"><div class="weight-value"><span>وزن انتخاب‌شده</span><strong id="weight-label-${i}">${valid?fmtWeight(min)+" گرم":"نامشخص"}</strong></div><input class="weight-range" type="range" min="${valid?min:0.01}" max="${valid?max:10000}" step="0.01" value="${valid?min:0.01}" data-index="${i}" ${valid?"":"disabled"}><div class="range-limits"><span>${valid?fmtWeight(min):"—"} گرم</span><span>${valid?fmtWeight(max):"—"} گرم</span></div><div class="product-price" id="product-price-${i}">منتظر نرخ روز</div><div class="product-total" id="product-total-${i}"></div></div></div>`;
  }).join("");
  container.querySelectorAll(".weight-range").forEach(x=>x.addEventListener("input",()=>updateProduct(Number(x.dataset.index),"range")));
  container.querySelectorAll(".product-weight").forEach(x=>x.addEventListener("input",()=>updateProduct(Number(x.dataset.index),"manual")));
@@ -170,12 +205,6 @@ function updateProduct(i,source){
  const raw=w*rates.gold18,labor=raw*wage/100,total=Math.round(raw+labor);price.textContent="قیمت محاسباتی: "+fmt(total)+" تومان";totalEl.innerHTML="قیمت طلای خام: "+fmt(raw)+" تومان<br>اجرت ("+wage+"٪): "+fmt(labor)+" تومان<br>نرخ هر گرم: "+fmt(rates.gold18)+" تومان";
 }
 function authHeaders(extra={}){return {"X-Telegram-Init-Data":adminInitData,...extra};}
-function refreshAdminCategoryFields(){
- const cat=document.getElementById("admin-category").value,wrap=document.getElementById("admin-set-parts");wrap.classList.toggle("hidden",cat!=="set");
- const earrings=products.filter(p=>(p.category||"ring")==="earring"),necklaces=products.filter(p=>(p.category||"ring")==="necklace");
- document.getElementById("admin-set-earring").innerHTML=earrings.map(p=>`<option value="${p.id}">${escapeHTML(p.name)} (#${escapeHTML(p.product_code)})</option>`).join("");
- document.getElementById("admin-set-necklace").innerHTML=necklaces.map(p=>`<option value="${p.id}">${escapeHTML(p.name)} (#${escapeHTML(p.product_code)})</option>`).join("");
-}
 async function checkAdmin(){
  const status=document.getElementById("admin-access-status");adminInitData=tg&&tg.initData?tg.initData:"";
  if(!adminInitData){status.textContent="برای ورود به مدیریت، مینی‌اپ را از داخل ربات تلگرام فارسی گلد باز کنید.";return;}
@@ -192,10 +221,10 @@ async function loadAdminProducts(){
  box.innerHTML=list.map(p=>`<div class="admin-item"><strong>${escapeHTML(p.name)}</strong><br>کد: ${escapeHTML(p.product_code)} | وزن: ${escapeHTML(p.min_weight)} تا ${escapeHTML(p.max_weight)} گرم | اجرت: ${escapeHTML(p.wage_percent)}٪<br>وضعیت: ${p.is_active?"فعال":"غیرفعال"}<div class="admin-actions"><button class="secondary small-button" onclick="editProduct('${String(p.id).replace(/'/g,"")}')">ویرایش</button><button class="secondary small-button" onclick="toggleProduct('${String(p.id).replace(/'/g,"")}',${!p.is_active})">${p.is_active?"غیرفعال‌کردن":"فعال‌کردن"}</button><button class="danger small-button" onclick="deleteProduct('${String(p.id).replace(/'/g,"")}')">حذف</button></div></div>`).join("");
  }catch(e){box.innerHTML='<div class="admin-item">'+escapeHTML(e.message)+'</div>';}
 }
-function resetAdminForm(){editingProductId=null;["admin-name","admin-min","admin-max","admin-wage","admin-image"].forEach(id=>document.getElementById(id).value="");document.getElementById("admin-category").value="ring";refreshAdminCategoryFields();document.getElementById("admin-save").textContent="ثبت محصول";setStatus("admin-form-status","برای محصول جدید، کد به‌صورت خودکار ساخته می‌شود.");}
+function resetAdminForm(){editingProductId=null;["admin-name","admin-min","admin-max","admin-wage","admin-image"].forEach(id=>document.getElementById(id).value="");document.getElementById("admin-save").textContent="ثبت محصول";setStatus("admin-form-status","برای محصول جدید، کد به‌صورت خودکار ساخته می‌شود.");}
 async function editProduct(id){
  try{const r=await fetch(API_BASE+"/admin/products",{headers:authHeaders(),cache:"no-store"});const d=await r.json();if(!r.ok)throw Error("خطا در دریافت محصول");const p=(d.products||[]).find(x=>String(x.id)===String(id));if(!p)throw Error("محصول پیدا نشد");
- editingProductId=id;document.getElementById("admin-name").value=p.name||"";document.getElementById("admin-min").value=p.min_weight;document.getElementById("admin-max").value=p.max_weight;document.getElementById("admin-wage").value=p.wage_percent;document.getElementById("admin-category").value=p.category||"ring";refreshAdminCategoryFields();if(p.set_earring_product_id)document.getElementById("admin-set-earring").value=p.set_earring_product_id;if(p.set_necklace_product_id)document.getElementById("admin-set-necklace").value=p.set_necklace_product_id;document.getElementById("admin-image").value="";document.getElementById("admin-save").textContent="ذخیره ویرایش";setStatus("admin-form-status","در حال ویرایش کد محصول "+p.product_code+". برای تغییر عکس، فایل جدید انتخاب کنید.");
+ editingProductId=id;document.getElementById("admin-name").value=p.name||"";document.getElementById("admin-min").value=p.min_weight;document.getElementById("admin-max").value=p.max_weight;document.getElementById("admin-wage").value=p.wage_percent;document.getElementById("admin-image").value="";document.getElementById("admin-save").textContent="ذخیره ویرایش";setStatus("admin-form-status","در حال ویرایش کد محصول "+p.product_code+". برای تغییر عکس، فایل جدید انتخاب کنید.");
  document.getElementById("admin-name").scrollIntoView({behavior:"smooth",block:"center"});
  }catch(e){alert(e.message);}
 }
@@ -207,7 +236,7 @@ async function saveProduct(){
  try{
  let image_path;
  if(file){const fd=new FormData();fd.append("file",file);const up=await fetch(API_BASE+"/admin/upload",{method:"POST",headers:authHeaders(),body:fd});const ud=await up.json().catch(()=>({}));if(!up.ok)throw Error(ud.detail||"آپلود عکس ناموفق بود");image_path=ud.image_path;}
- const category=document.getElementById("admin-category").value;const body={name,min_weight:min,max_weight:max,wage_percent:wage,category};if(category==="set"){body.set_earring_product_id=Number(document.getElementById("admin-set-earring").value)||null;body.set_necklace_product_id=Number(document.getElementById("admin-set-necklace").value)||null;}if(image_path)body.image_path=image_path;
+ const body={name,min_weight:min,max_weight:max,wage_percent:wage};if(image_path)body.image_path=image_path;
  const url=editingProductId?API_BASE+"/admin/products/"+encodeURIComponent(editingProductId):API_BASE+"/admin/products";
  const r=await fetch(url,{method:editingProductId?"PATCH":"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"ذخیره محصول ناموفق بود");
  resetAdminForm();setStatus("admin-form-status","محصول با موفقیت ذخیره شد.","ok");await loadAdminProducts();await loadProducts();
@@ -223,7 +252,61 @@ async function deleteProduct(id){
  try{const r=await fetch(API_BASE+"/admin/products/"+encodeURIComponent(id),{method:"DELETE",headers:authHeaders()});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"حذف محصول ناموفق بود");await loadAdminProducts();await loadProducts();}
  catch(e){alert(e.message);}
 }
-document.getElementById("admin-category").addEventListener("change",refreshAdminCategoryFields);loadPrices();loadProducts();checkAdmin();
+
+function updateTryonProducts(){
+ const category=document.getElementById("tryon-category").value;
+ const select=document.getElementById("tryon-product");
+ const fingerWrap=document.getElementById("tryon-finger-wrap");
+ const locationWrap=document.getElementById("tryon-location-wrap");
+ fingerWrap.classList.toggle("hidden",category!=="ring");
+ locationWrap.classList.toggle("hidden",category!=="ring");
+ const filtered=products.filter(p=>p.is_active!==false && String(p.category||p.product_type||"").toLowerCase()===category);
+ const list=filtered.length?filtered:products.filter(p=>p.is_active!==false);
+ if(!list.length){select.innerHTML='<option value="">محصولی موجود نیست</option>';return;}
+ select.innerHTML='<option value="">انتخاب محصول...</option>'+list.map(p=>`<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} - کد ${escapeHTML(p.product_code)}</option>`).join("");
+}
+function showTryonResults(data,category){
+ const box=document.getElementById("tryon-results");
+ const make=(title,url)=>url?`<div class="tryon-result"><div class="tryon-hint">${escapeHTML(title)}</div><img src="${escapeHTML(url)}" alt="${escapeHTML(title)}"><a href="${escapeHTML(url)}" target="_blank" rel="noopener">مشاهده تصویر بزرگ</a></div>`:"";
+ if(category==="set"&&data.results){
+  box.innerHTML=make("خروجی گوشواره",data.results.earring&&data.results.earring.result_url)+make("خروجی توگردنی",data.results.necklace&&data.results.necklace.result_url);
+ }else{
+  box.innerHTML=make("تصویر تست مجازی",data.result_url);
+ }
+}
+async function submitVirtualTryon(){
+ const category=document.getElementById("tryon-category").value;
+ const productId=document.getElementById("tryon-product").value;
+ const photo=document.getElementById("tryon-photo").files[0];
+ const status=document.getElementById("tryon-status");
+ const btn=document.getElementById("tryon-submit");
+ const initData=tg&&tg.initData?tg.initData:"";
+ document.getElementById("tryon-results").innerHTML="";
+ if(!initData){status.textContent="برای تست مجازی، فروشگاه را از داخل ربات تلگرام باز کنید.";return;}
+ if(!productId){status.textContent="ابتدا محصول را انتخاب کنید.";return;}
+ if(!photo){status.textContent="لطفاً عکس خود را انتخاب کنید.";return;}
+ if(!["image/jpeg","image/png"].includes(photo.type)){status.textContent="فرمت عکس باید JPG یا PNG باشد.";return;}
+ if(photo.size>10*1024*1024){status.textContent="حجم عکس باید حداکثر ۱۰ مگابایت باشد.";return;}
+ btn.disabled=true;btn.textContent="در حال پردازش تصویر...";
+ status.textContent="تصویر شما در حال پردازش است. لطفاً صفحه را نبندید.";
+ try{
+  const fd=new FormData();fd.append("product_id",productId);fd.append("file",photo);
+  let endpoint=API_BASE+"/tryon/"+encodeURIComponent(category);
+  if(category==="ring"){
+   fd.append("finger",document.getElementById("tryon-finger").value);
+   fd.append("location",document.getElementById("tryon-location").value);
+   endpoint=API_BASE+"/tryon/ring";
+  }
+  const response=await fetch(endpoint,{method:"POST",headers:{"X-Telegram-Init-Data":initData},body:fd});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||data.ok!==true)throw Error(data.detail||data.message||"پردازش تصویر ناموفق بود.");
+  showTryonResults(data,category);
+  status.textContent="تست مجازی با موفقیت انجام شد. واحد مصرف‌شده: "+(data.units_used||1)+" | منبع مصرف: "+(data.usage_source||"");
+ }catch(e){status.textContent="خطا: "+e.message;}
+ finally{btn.disabled=false;btn.textContent="شروع تست مجازی";}
+}
+
+loadPrices();loadProducts();checkAdmin();
 </script>
 </body>
 </html>
