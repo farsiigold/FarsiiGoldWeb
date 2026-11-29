@@ -1,1456 +1,229 @@
-import os
-import json
-import hmac
-import hashlib
-import logging
-import asyncio
-
-from typing import Literal
-from uuid import uuid4
-from time import time
-from datetime import datetime
-from zoneinfo import ZoneInfo
-from urllib.parse import parse_qsl
-
-import httpx
-
-from fastapi import (
-    FastAPI,
-    HTTPException,
-    Header,
-    UploadFile,
-    File,
-    Form,
-)
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
-from supabase import create_client, Client
-
-
-# =====================================================
-# CONFIG
-# =====================================================
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("farsigold-api")
-
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-ADMIN_ID = os.getenv("ADMIN_ID", "").strip()
-
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
-SUPABASE_SERVICE_ROLE_KEY = os.getenv(
-    "SUPABASE_SERVICE_ROLE_KEY", ""
-).strip()
-
-PERFECT_CORP_API_KEY = os.getenv(
-    "PERFECT_CORP_API_KEY", ""
-).strip()
-
-STORAGE_BUCKET = "products"
-
-MAX_IMAGE_SIZE = 5 * 1024 * 1024
-MAX_TRYON_IMAGE_SIZE = 10 * 1024 * 1024
-
-TELEGRAM_AUTH_MAX_AGE = 86400
-TEHRAN_TZ = ZoneInfo("Asia/Tehran")
-
-PERFECT_CORP_BASE = "https://yce-api-01.makeupar.com/s2s/v2.0"
-
-TRYON_DAILY_LIMIT = 4
-TRYON_CREDIT_PRICE = 8500
-
-ProductCategory = Literal[
-    "ring",
-    "bracelet",
-    "earring",
-    "set",
-    "necklace",
-]
-
-app = FastAPI(
-    title="Farsii Gold API",
-    version="2.0.0",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["https://farsiigold.github.io"],
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-Telegram-Init-Data"],
-)
-
-
-# =====================================================
-# SUPABASE
-# =====================================================
-
-_supabase = None
-
-
-def get_supabase() -> Client:
-    global _supabase
-
-    if _supabase is not None:
-        return _supabase
-
-    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="تنظیمات اتصال دیتابیس کامل نیست.",
-        )
-
-    try:
-        _supabase = create_client(
-            SUPABASE_URL,
-            SUPABASE_SERVICE_ROLE_KEY,
-        )
-        return _supabase
-
-    except Exception:
-        logger.exception("Supabase connection error")
-        raise HTTPException(
-            status_code=503,
-            detail="اتصال به دیتابیس برقرار نشد.",
-        )
-
-
-# =====================================================
-# TELEGRAM AUTHENTICATION
-# =====================================================
-
-def verify_telegram_init_data(init_data: str) -> dict:
-    if not BOT_TOKEN:
-        raise HTTPException(
-            status_code=503,
-            detail="توکن ربات در سرور تنظیم نشده است.",
-        )
-
-    if not init_data:
-        raise HTTPException(
-            status_code=401,
-            detail="اطلاعات ورود تلگرام دریافت نشد.",
-        )
-
-    try:
-        parsed = dict(parse_qsl(init_data, keep_blank_values=True))
-        received_hash = parsed.get("hash")
-
-        if not received_hash:
-            raise HTTPException(
-                status_code=401,
-                detail="امضای اطلاعات تلگرام وجود ندارد.",
-            )
-
-        data_check_string = "\n".join(
-            f"{key}={value}"
-            for key, value in sorted(parsed.items())
-            if key != "hash"
-        )
-
-        secret_key = hmac.new(
-            key=b"WebAppData",
-            msg=BOT_TOKEN.encode("utf-8"),
-            digestmod=hashlib.sha256,
-        ).digest()
-
-        calculated_hash = hmac.new(
-            key=secret_key,
-            msg=data_check_string.encode("utf-8"),
-            digestmod=hashlib.sha256,
-        ).hexdigest()
-
-        if not hmac.compare_digest(calculated_hash, received_hash):
-            logger.warning("Telegram initData signature mismatch")
-            raise HTTPException(
-                status_code=401,
-                detail="اعتبار اطلاعات تلگرام تأیید نشد.",
-            )
-
-        auth_date = int(parsed.get("auth_date", "0"))
-        current_time = int(time())
-
-        if auth_date <= 0:
-            raise HTTPException(
-                status_code=401,
-                detail="زمان ورود تلگرام معتبر نیست.",
-            )
-
-        if auth_date > current_time + 30:
-            raise HTTPException(
-                status_code=401,
-                detail="زمان اطلاعات ورود نامعتبر است.",
-            )
-
-        if current_time - auth_date > TELEGRAM_AUTH_MAX_AGE:
-            raise HTTPException(
-                status_code=401,
-                detail="اطلاعات ورود منقضی شده است. مینی‌اپ را دوباره باز کن.",
-            )
-
-        user_data = parsed.get("user")
-        if not user_data:
-            raise HTTPException(
-                status_code=401,
-                detail="اطلاعات کاربر تلگرام موجود نیست.",
-            )
-
-        user = json.loads(user_data)
-
-        if not isinstance(user, dict) or not user.get("id"):
-            raise HTTPException(
-                status_code=401,
-                detail="اطلاعات کاربر تلگرام معتبر نیست.",
-            )
-
-        return user
-
-    except HTTPException:
-        raise
-
-    except Exception:
-        logger.exception("Telegram authentication error")
-        raise HTTPException(
-            status_code=401,
-            detail="اطلاعات ورود تلگرام معتبر نیست.",
-        )
-
-
-def require_admin(init_data: str) -> dict:
-    if not ADMIN_ID:
-        raise HTTPException(
-            status_code=503,
-            detail="شناسه مدیر در سرور تنظیم نشده است.",
-        )
-
-    user = verify_telegram_init_data(init_data)
-
-    if str(user.get("id", "")) != ADMIN_ID:
-        raise HTTPException(
-            status_code=403,
-            detail="این حساب دسترسی مدیریت ندارد.",
-        )
-
-    return user
-
-
-# =====================================================
-# PRODUCT MODELS
-# =====================================================
-
-class ProductCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
-    min_weight: float = Field(gt=0, le=1000)
-    max_weight: float = Field(gt=0, le=1000)
-    wage_percent: float = Field(ge=0, le=500)
-    image_path: str | None = None
-    is_active: bool = True
-
-    # محصولات قدیمی و فرم فعلی پنل مدیریت به‌صورت پیش‌فرض انگشتر می‌مانند.
-    category: ProductCategory = "ring"
-
-    # فقط برای محصول دسته «سرویس» استفاده می‌شوند.
-    set_earring_product_id: int | None = None
-    set_necklace_product_id: int | None = None
-
-
-class ProductUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=120)
-    min_weight: float | None = Field(default=None, gt=0, le=1000)
-    max_weight: float | None = Field(default=None, gt=0, le=1000)
-    wage_percent: float | None = Field(default=None, ge=0, le=500)
-    image_path: str | None = None
-    is_active: bool | None = None
-
-    category: ProductCategory | None = None
-    set_earring_product_id: int | None = None
-    set_necklace_product_id: int | None = None
-
-
-# =====================================================
-# GENERAL HELPERS
-# =====================================================
-
-def get_product(product_id: str) -> dict:
-    db = get_supabase()
-
-    try:
-        response = (
-            db.table("products")
-            .select("*")
-            .eq("id", product_id)
-            .limit(1)
-            .execute()
-        )
-
-        rows = response.data or []
-        if not rows:
-            raise HTTPException(
-                status_code=404,
-                detail="محصول موردنظر پیدا نشد.",
-            )
-
-        return rows[0]
-
-    except HTTPException:
-        raise
-
-    except Exception:
-        logger.exception("Product lookup error")
-        raise HTTPException(
-            status_code=500,
-            detail="خطا در دریافت اطلاعات محصول.",
-        )
-
-
-def validate_product_weights(data: dict, existing: dict | None = None):
-    min_weight = data.get(
-        "min_weight",
-        existing.get("min_weight") if existing else None,
-    )
-    max_weight = data.get(
-        "max_weight",
-        existing.get("max_weight") if existing else None,
-    )
-
-    if min_weight is not None and max_weight is not None:
-        if float(max_weight) < float(min_weight):
-            raise HTTPException(
-                status_code=422,
-                detail="حداکثر وزن نباید کمتر از حداقل وزن باشد.",
-            )
-
-
-def validate_product_category(
-    data: dict,
-    existing: dict | None = None,
-    current_product_id: int | None = None,
-):
-    """
-    Validate service composition.
-    A service must reference one active earring and one active necklace.
-    Legacy rows with category=NULL are treated as rings for compatibility.
-    """
-    merged = dict(existing or {})
-    merged.update(data)
-
-    category = merged.get("category") or "ring"
-    earring_id = merged.get("set_earring_product_id")
-    necklace_id = merged.get("set_necklace_product_id")
-
-    if category != "set":
-        # Clear old composition when a service is changed to another category.
-        if data.get("category") not in (None, "set"):
-            data["set_earring_product_id"] = None
-            data["set_necklace_product_id"] = None
-        elif earring_id is not None or necklace_id is not None:
-            raise HTTPException(
-                status_code=422,
-                detail="انتخاب محصول پایه فقط برای دسته سرویس مجاز است.",
-            )
-        return
-
-    if not earring_id or not necklace_id:
-        raise HTTPException(
-            status_code=422,
-            detail="برای ثبت سرویس باید یک محصول گوشواره و یک محصول توگردنی انتخاب شود.",
-        )
-
-    if int(earring_id) == int(necklace_id):
-        raise HTTPException(
-            status_code=422,
-            detail="گوشواره و توگردنی سرویس باید دو محصول جداگانه باشند.",
-        )
-
-    if current_product_id is not None and current_product_id in (
-        int(earring_id),
-        int(necklace_id),
-    ):
-        raise HTTPException(
-            status_code=422,
-            detail="یک محصول نمی‌تواند جزء تشکیل‌دهنده خودش باشد.",
-        )
-
-    earring = get_product(str(earring_id))
-    necklace = get_product(str(necklace_id))
-
-    if not earring.get("is_active") or not necklace.get("is_active"):
-        raise HTTPException(
-            status_code=422,
-            detail="محصولات تشکیل‌دهنده سرویس باید فعال باشند.",
-        )
-
-    if earring.get("category") != "earring":
-        raise HTTPException(
-            status_code=422,
-            detail="محصول انتخاب‌شده برای گوشواره، در دسته گوشواره نیست.",
-        )
-
-    if necklace.get("category") != "necklace":
-        raise HTTPException(
-            status_code=422,
-            detail="محصول انتخاب‌شده برای توگردنی، در دسته توگردنی نیست.",
-        )
-
-
-def get_product_image_url(product: dict) -> str:
-    image_path = product.get("image_path")
-
-    if not image_path:
-        raise HTTPException(
-            status_code=400,
-            detail="برای این محصول تصویر ثبت نشده است.",
-        )
-
-    if str(image_path).startswith(("https://", "http://")):
-        return str(image_path)
-
-    try:
-        db = get_supabase()
-        result = db.storage.from_(STORAGE_BUCKET).get_public_url(str(image_path))
-
-        if isinstance(result, str):
-            image_url = result
-        elif isinstance(result, dict):
-            image_url = result.get("publicUrl") or result.get("public_url") or ""
-        else:
-            image_url = str(result)
-
-        if not image_url.startswith("https://"):
-            raise ValueError("Invalid public image URL")
-
-        return image_url
-
-    except Exception:
-        logger.exception("Product public image URL error")
-        raise HTTPException(
-            status_code=500,
-            detail="دریافت تصویر محصول ناموفق بود.",
-        )
-
-
-def unwrap_provider_data(data):
-    if isinstance(data, dict) and isinstance(data.get("data"), dict):
-        return data["data"]
-    return data
-
-
-def provider_error(response: httpx.Response):
-    try:
-        body = response.json()
-        message = body.get("message") or body.get("error") or "Perfect Corp request failed"
-
-        if isinstance(message, dict):
-            message = json.dumps(message)
-
-        logger.error(
-            "Perfect Corp error. HTTP %s: %s",
-            response.status_code,
-            str(message)[:500],
-        )
-    except Exception:
-        logger.error("Perfect Corp error. HTTP %s", response.status_code)
-
-    response.raise_for_status()
-
-
-# =====================================================
-# TRY-ON QUOTA
-# =====================================================
-
-def reserve_tryon(telegram_id: int, usage_date: str, units: int = 1) -> dict:
-    """Reserve one or two units using the original RPC signature.
-
-    Calling the legacy function once per unit keeps compatibility with existing
-    Supabase deployments that do not yet have the optional p_units argument.
-    Reservations may be split between daily quota and purchased credits.
-    """
-    if units not in (1, 2):
-        raise HTTPException(status_code=422, detail="تعداد واحد مصرفی معتبر نیست.")
-
-    db = get_supabase()
-    reservations = []
-    latest = {}
-    try:
-        for _ in range(units):
-            response = db.rpc(
-                "reserve_tryon",
-                {
-                    "p_telegram_id": telegram_id,
-                    "p_usage_date": usage_date,
-                    "p_daily_limit": TRYON_DAILY_LIMIT,
-                },
-            ).execute()
-            data = response.data
-            if isinstance(data, list) and data:
-                data = data[0]
-            if isinstance(data, str):
-                data = json.loads(data)
-            if not isinstance(data, dict):
-                raise ValueError("Invalid reserve_tryon response")
-            latest = data
-            if not data.get("allowed"):
-                for source in reservations:
-                    release_tryon(telegram_id, usage_date, source, units=1)
-                return {
-                    **data,
-                    "allowed": False,
-                    "reservations": [],
-                    "required_units": units,
-                }
-            source = data.get("source")
-            if source not in ("daily", "credit"):
-                raise ValueError("Unknown reservation source")
-            reservations.append(source)
-        return {
-            **latest,
-            "allowed": True,
-            "source": reservations[0] if len(set(reservations)) == 1 else "mixed",
-            "reservations": reservations,
-            "required_units": units,
-        }
-    except HTTPException:
-        raise
-    except Exception:
-        for source in reservations:
-            release_tryon(telegram_id, usage_date, source, units=1)
-        logger.exception("Try-on quota reservation failed")
-        raise HTTPException(status_code=500, detail="بررسی سهمیه تست ناموفق بود.")
-
-
-def release_tryon(telegram_id: int, usage_date: str, source: str, units: int = 1):
-    if source not in ("daily", "credit") or units not in (1, 2):
-        return
-    try:
-        db = get_supabase()
-        # Original RPC signature, compatible with the deployed database.
-        for _ in range(units):
-            db.rpc(
-                "release_tryon",
-                {
-                    "p_telegram_id": telegram_id,
-                    "p_usage_date": usage_date,
-                    "p_source": source,
-                },
-            ).execute()
-        logger.info("Try-on reservation released for user %s (%s units)", telegram_id, units)
-    except Exception:
-        logger.exception("CRITICAL: Try-on quota refund failed for user %s", telegram_id)
-
-
-def release_reservations(telegram_id: int, usage_date: str, reservations: list[str]):
-    for source in reservations:
-        release_tryon(telegram_id, usage_date, source, units=1)
-
-
-# =====================================================
-# PERFECT CORP: UPLOAD USER IMAGE
-# =====================================================
-
-async def upload_hand_image_to_perfect_corp(
-    client: httpx.AsyncClient,
-    image_bytes: bytes,
-    content_type: str,
-    filename: str,
-) -> str:
-    if not PERFECT_CORP_API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="کلید سرویس تست مجازی در سرور تنظیم نشده است.",
-        )
-
-    ticket_url = f"{PERFECT_CORP_BASE}/file/2d-vto/ring"
-
-    ticket_payload = {
-        "files": [
-            {
-                "content_type": content_type,
-                "file_name": filename,
-                "file_size": len(image_bytes),
-            }
-        ]
-    }
-
-    headers = {
-        "Authorization": f"Bearer {PERFECT_CORP_API_KEY}",
-        "Content-Type": "application/json",
-    }
-
-    ticket_response = await client.post(
-        ticket_url,
-        json=ticket_payload,
-        headers=headers,
-    )
-
-    if ticket_response.is_error:
-        provider_error(ticket_response)
-
-    ticket_data = unwrap_provider_data(ticket_response.json())
-    files_data = ticket_data.get("files", [])
-
-    if not files_data:
-        raise RuntimeError("Perfect Corp did not return an upload file")
-
-    file_data = files_data[0]
-    file_id = file_data.get("file_id")
-    requests_data = file_data.get("requests", [])
-
-    if not file_id or not requests_data:
-        raise RuntimeError("Perfect Corp upload ticket is incomplete")
-
-    upload_request = requests_data[0]
-    upload_url = upload_request.get("url")
-    upload_method = (upload_request.get("method") or "PUT").upper()
-    upload_headers = upload_request.get("headers") or {}
-
-    if not upload_url:
-        raise RuntimeError("Perfect Corp upload URL is missing")
-
-    if upload_method not in ("PUT", "POST"):
-        raise RuntimeError("Unsupported Perfect Corp upload method")
-
-    upload_response = await client.request(
-        upload_method,
-        upload_url,
-        content=image_bytes,
-        headers=upload_headers,
-    )
-
-    if upload_response.is_error:
-        logger.error(
-            "Perfect Corp binary upload failed. HTTP %s",
-            upload_response.status_code,
-        )
-        upload_response.raise_for_status()
-
-    return str(file_id)
-
-
-# =====================================================
-# PERFECT CORP: RING VIRTUAL TRY-ON
-# =====================================================
-
-async def create_ring_tryon_task(
-    client: httpx.AsyncClient,
-    hand_file_id: str,
-    ring_image_url: str,
-    finger: int,
-    location: float,
-) -> str:
-    endpoint = f"{PERFECT_CORP_BASE}/task/2d-vto/ring"
-
-    headers = {
-        "Authorization": f"Bearer {PERFECT_CORP_API_KEY}",
-        "Content-Type": "application/json",
-    }
-
-    payload = {
-        "src_file_id": hand_file_id,
-        "source_info": {
-            "name": hand_file_id,
-        },
-        "ref_file_urls": [ring_image_url],
-        "ref_file_ids": [],
-        "refmsk_file_urls": [],
-        "refmsk_file_ids": [],
-        "object_infos": [
-            {
-                "name": ring_image_url,
-                "parameter": {
-                    "ring_need_remove_background": True,
-                    "ring_wearing_finger": finger,
-                    "ring_wearing_location": location,
-                    "ring_shadow_intensity": 0.15,
-                    "ring_ambient_light_intensity": 1.0,
-                },
-            }
-        ],
-    }
-
-    response = await client.post(
-        endpoint,
-        json=payload,
-        headers=headers,
-    )
-
-    if response.is_error:
-        provider_error(response)
-
-    data = unwrap_provider_data(response.json())
-    task_id = data.get("task_id") or data.get("id")
-
-    if not task_id:
-        raise RuntimeError("Perfect Corp did not return task_id")
-
-    return str(task_id)
-
-
-# =====================================================
-# PERFECT CORP: POLL TASK
-# =====================================================
-
-async def wait_for_ring_result(
-    client: httpx.AsyncClient,
-    task_id: str,
-) -> str:
-    endpoint = f"{PERFECT_CORP_BASE}/task/2d-vto/ring/{task_id}"
-    headers = {
-        "Authorization": f"Bearer {PERFECT_CORP_API_KEY}",
-    }
-
-    for _ in range(60):
-        response = await client.get(endpoint, headers=headers)
-
-        if response.is_error:
-            provider_error(response)
-
-        data = unwrap_provider_data(response.json())
-        status = str(
-            data.get("task_status") or data.get("status") or ""
-        ).lower()
-
-        if status in ("success", "succeeded", "completed"):
-            results = data.get("results") or {}
-            result_url = results.get("url") or results.get("image_url")
-
-            if not result_url:
-                raise RuntimeError(
-                    "Perfect Corp completed task without result URL"
-                )
-
-            return str(result_url)
-
-        if status in ("error", "failed", "failure"):
-            logger.error("Perfect Corp task failed. Task ID: %s", task_id)
-            raise RuntimeError("Perfect Corp image processing failed")
-
-        await asyncio.sleep(10)
-
-    raise TimeoutError("Perfect Corp task timed out")
-
-
-# =====================================================
-# PERFECT CORP: BRACELET / EARRING / NECKLACE
-# =====================================================
-
-async def upload_vto_image(client: httpx.AsyncClient, image_bytes: bytes,
-                           content_type: str, filename: str, category: str) -> str:
-    """Upload source photo using Perfect Corp's shared VTO file endpoint."""
-    endpoint = f"{PERFECT_CORP_BASE}/file"
-    headers = {"Authorization": f"Bearer {PERFECT_CORP_API_KEY}", "Content-Type": "application/json"}
-    payload = {"files": [{"content_type": content_type, "file_name": filename,
-                          "file_size": len(image_bytes)}]}
-    response = await client.post(endpoint, json=payload, headers=headers)
-    if response.is_error:
-        # Some accounts expose category-specific upload routes.
-        endpoint = f"{PERFECT_CORP_BASE}/file/2d-vto/{category}"
-        response = await client.post(endpoint, json=payload, headers=headers)
-    if response.is_error:
-        provider_error(response)
-    data = unwrap_provider_data(response.json())
-    files_data = data.get("files") or []
-    if not files_data:
-        raise RuntimeError("Perfect Corp upload ticket is empty")
-    item = files_data[0]
-    file_id = item.get("file_id")
-    requests_data = item.get("requests") or []
-    if not file_id or not requests_data:
-        raise RuntimeError("Perfect Corp upload ticket is incomplete")
-    req = requests_data[0]
-    upload_url = req.get("url")
-    method = (req.get("method") or "PUT").upper()
-    if not upload_url or method not in ("PUT", "POST"):
-        raise RuntimeError("Perfect Corp upload URL/method is invalid")
-    uploaded = await client.request(method, upload_url, content=image_bytes,
-                                    headers=req.get("headers") or {})
-    uploaded.raise_for_status()
-    return str(file_id)
-
-
-async def create_generic_tryon_task(client: httpx.AsyncClient, category: str,
-                                    source_file_id: str, product_url: str) -> str:
-    endpoint = f"{PERFECT_CORP_BASE}/task/2d-vto/{category}"
-    headers = {"Authorization": f"Bearer {PERFECT_CORP_API_KEY}", "Content-Type": "application/json"}
-    prefix = {"bracelet": "bracelet", "earring": "earring", "necklace": "necklace"}[category]
-    params = {
-        f"{prefix}_need_remove_background": True,
-        f"{prefix}_anchor_point": None,
-        f"{prefix}_wearing_location": None,
-        f"{prefix}_shadow_intensity": 0.5,
-        f"{prefix}_ambient_light_intensity": 0.5,
-    }
-    if category == "earring":
-        params.update({"earring_scale": None, "earring_is_right_ear": True,
-                       "earring_occluded_type": 0})
-    payload = {
-        "src_file_id": source_file_id,
-        "source_info": {"name": source_file_id},
-        "ref_file_urls": [product_url],
-        "ref_file_ids": [],
-        "refmsk_file_urls": [],
-        "refmsk_file_ids": [],
-        "object_infos": [{"name": product_url, "parameter": params}],
-    }
-    response = await client.post(endpoint, json=payload, headers=headers)
-    if response.is_error:
-        provider_error(response)
-    data = unwrap_provider_data(response.json())
-    task_id = data.get("task_id") or data.get("id")
-    if not task_id:
-        raise RuntimeError("Perfect Corp did not return task_id")
-    return str(task_id)
-
-
-async def wait_for_generic_result(client: httpx.AsyncClient, category: str,
-                                  task_id: str) -> str:
-    endpoint = f"{PERFECT_CORP_BASE}/task/2d-vto/{category}/{task_id}"
-    headers = {"Authorization": f"Bearer {PERFECT_CORP_API_KEY}"}
-    for _ in range(60):
-        response = await client.get(endpoint, headers=headers)
-        if response.is_error:
-            provider_error(response)
-        data = unwrap_provider_data(response.json())
-        status = str(data.get("task_status") or data.get("status") or "").lower()
-        if status in ("success", "succeeded", "completed"):
-            result = data.get("results") or {}
-            url = result.get("url") or result.get("image_url") or data.get("url")
-            if url:
-                return str(url)
-            raise RuntimeError("Perfect Corp completed without result URL")
-        if status in ("error", "failed", "failure"):
-            raise RuntimeError("Perfect Corp task failed")
-        await asyncio.sleep(10)
-    raise TimeoutError("Perfect Corp task timed out")
-
-
-async def run_single_tryon(category: str, product: dict, image_bytes: bytes,
-                           content_type: str, filename: str) -> tuple[str, str]:
-    product_url = get_product_image_url(product)
-    async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=20.0),
-                                 follow_redirects=True) as client:
-        if category == "ring":
-            source_id = await upload_hand_image_to_perfect_corp(
-                client, image_bytes, content_type, filename)
-            task_id = await create_ring_tryon_task(client, source_id, product_url, 3, 0.5)
-            result_url = await wait_for_ring_result(client, task_id)
-        else:
-            source_id = await upload_vto_image(client, image_bytes, content_type,
-                                               filename, category)
-            task_id = await create_generic_tryon_task(client, category, source_id, product_url)
-            result_url = await wait_for_generic_result(client, category, task_id)
-        return task_id, result_url
-
-
-# =====================================================
-# HEALTH AND CAPABILITIES
-# =====================================================
-
-@app.get("/")
-def root():
-    return {
-        "ok": True,
-        "service": "farsigold-api",
-        "version": "2.0.0",
-    }
-
-
-@app.get("/health")
-def health():
-    return {
-        "ok": True,
-        "service": "farsigold-api",
-        "version": "2.0.0",
-    }
-
-
-@app.get("/tryon/capabilities")
-def tryon_capabilities():
-    return {
-        "ok": True,
-        "daily_free_units": TRYON_DAILY_LIMIT,
-        "credit_price_per_unit_toman": TRYON_CREDIT_PRICE,
-        "categories": {
-            "ring": {"enabled": True, "units": 1},
-            "bracelet": {"enabled": True, "units": 1},
-            "earring": {"enabled": True, "units": 1},
-            "necklace": {"enabled": True, "units": 1},
-            "set": {"enabled": True, "units": 2},
-        },
-        "message": "تست مجازی پنج دسته محصول فعال است.",
-    }
-
-
-# =====================================================
-# PUBLIC PRODUCTS
-# =====================================================
-
-@app.get("/products")
-def public_products():
-    db = get_supabase()
-
-    try:
-        response = (
-            db.table("products")
-            .select("*")
-            .eq("is_active", True)
-            .order("product_code", desc=False)
-            .execute()
-        )
-
-        return {
-            "ok": True,
-            "products": response.data or [],
-        }
-
-    except Exception:
-        logger.exception("Public products error")
-        raise HTTPException(
-            status_code=500,
-            detail="دریافت محصولات فروشگاه ناموفق بود.",
-        )
-
-
-# =====================================================
-# ADMIN AUTH
-# =====================================================
-
-@app.get("/admin/me")
-def admin_me(
-    x_telegram_init_data: str = Header(
-        default="",
-        alias="X-Telegram-Init-Data",
-    ),
-):
-    user = require_admin(x_telegram_init_data)
-
-    return {
-        "ok": True,
-        "authorized": True,
-        "user_id": user.get("id"),
-        "username": user.get("username"),
-    }
-
-
-# =====================================================
-# ADMIN PRODUCT LIST
-# =====================================================
-
-@app.get("/admin/products")
-def admin_products(
-    x_telegram_init_data: str = Header(
-        default="",
-        alias="X-Telegram-Init-Data",
-    ),
-):
-    require_admin(x_telegram_init_data)
-    db = get_supabase()
-
-    try:
-        response = (
-            db.table("products")
-            .select("*")
-            .order("product_code", desc=False)
-            .execute()
-        )
-
-        return {
-            "ok": True,
-            "products": response.data or [],
-        }
-
-    except Exception:
-        logger.exception("Admin products error")
-        raise HTTPException(
-            status_code=500,
-            detail="دریافت فهرست مدیریت ناموفق بود.",
-        )
-
-
-# =====================================================
-# CREATE PRODUCT
-# =====================================================
-
-@app.post("/admin/products")
-def create_product(
-    product: ProductCreate,
-    x_telegram_init_data: str = Header(
-        default="",
-        alias="X-Telegram-Init-Data",
-    ),
-):
-    require_admin(x_telegram_init_data)
-
-    payload = product.model_dump()
-    validate_product_weights(payload)
-    validate_product_category(payload)
-
-    db = get_supabase()
-
-    try:
-        response = db.table("products").insert(payload).execute()
-        rows = response.data or []
-
-        if not rows:
-            raise HTTPException(
-                status_code=500,
-                detail="محصول ثبت نشد.",
-            )
-
-        return {
-            "ok": True,
-            "product": rows[0],
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception:
-        logger.exception("Create product error")
-        raise HTTPException(
-            status_code=500,
-            detail="ثبت محصول در دیتابیس ناموفق بود.",
-        )
-
-
-# =====================================================
-# UPDATE PRODUCT
-# =====================================================
-
-@app.patch("/admin/products/{product_id}")
-def update_product(
-    product_id: str,
-    product: ProductUpdate,
-    x_telegram_init_data: str = Header(
-        default="",
-        alias="X-Telegram-Init-Data",
-    ),
-):
-    require_admin(x_telegram_init_data)
-    existing = get_product(product_id)
-
-    payload = product.model_dump(exclude_unset=True)
-
-    if not payload:
-        raise HTTPException(
-            status_code=400,
-            detail="هیچ تغییری برای ذخیره ارسال نشده است.",
-        )
-
-    validate_product_weights(payload, existing)
-
-    try:
-        current_product_id = int(existing["id"])
-    except (KeyError, TypeError, ValueError):
-        current_product_id = None
-
-    validate_product_category(
-        payload,
-        existing,
-        current_product_id=current_product_id,
-    )
-
-    db = get_supabase()
-
-    try:
-        response = (
-            db.table("products")
-            .update(payload)
-            .eq("id", product_id)
-            .execute()
-        )
-
-        rows = response.data or []
-        if not rows:
-            raise HTTPException(
-                status_code=404,
-                detail="محصول برای ویرایش پیدا نشد.",
-            )
-
-        return {
-            "ok": True,
-            "product": rows[0],
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception:
-        logger.exception("Update product error")
-        raise HTTPException(
-            status_code=500,
-            detail="ذخیره تغییرات محصول ناموفق بود.",
-        )
-
-
-# =====================================================
-# DELETE PRODUCT
-# =====================================================
-
-@app.delete("/admin/products/{product_id}")
-def delete_product(
-    product_id: str,
-    x_telegram_init_data: str = Header(
-        default="",
-        alias="X-Telegram-Init-Data",
-    ),
-):
-    require_admin(x_telegram_init_data)
-    get_product(product_id)
-
-    db = get_supabase()
-
-    try:
-        db.table("products").delete().eq("id", product_id).execute()
-
-        return {
-            "ok": True,
-            "deleted": True,
-        }
-
-    except Exception:
-        logger.exception("Delete product error")
-        raise HTTPException(
-            status_code=500,
-            detail="حذف محصول ناموفق بود.",
-        )
-
-
-# =====================================================
-# UPLOAD PRODUCT IMAGE
-# =====================================================
-
-@app.post("/admin/upload")
-async def upload_product_image(
-    file: UploadFile = File(...),
-    x_telegram_init_data: str = Header(
-        default="",
-        alias="X-Telegram-Init-Data",
-    ),
-):
-    require_admin(x_telegram_init_data)
-
-    allowed_types = {
-        "image/jpeg": ".jpg",
-        "image/png": ".png",
-        "image/webp": ".webp",
-    }
-
-    content_type = file.content_type or ""
-
-    if content_type not in allowed_types:
-        raise HTTPException(
-            status_code=400,
-            detail="فقط تصاویر JPG، PNG و WEBP مجاز هستند.",
-        )
-
-    try:
-        contents = await file.read(MAX_IMAGE_SIZE + 1)
-
-        if not contents:
-            raise HTTPException(
-                status_code=400,
-                detail="فایل تصویر خالی است.",
-            )
-
-        if len(contents) > MAX_IMAGE_SIZE:
-            raise HTTPException(
-                status_code=400,
-                detail="حجم عکس نباید بیشتر از ۵ مگابایت باشد.",
-            )
-
-        filename = f"{uuid4().hex}{allowed_types[content_type]}"
-        db = get_supabase()
-
-        db.storage.from_(STORAGE_BUCKET).upload(
-            path=filename,
-            file=contents,
-            file_options={
-                "content-type": content_type,
-                "upsert": "false",
-            },
-        )
-
-        return {
-            "ok": True,
-            "image_path": filename,
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception:
-        logger.exception("Image upload error")
-        raise HTTPException(
-            status_code=500,
-            detail="بارگذاری تصویر ناموفق بود.",
-        )
-
-    finally:
-        await file.close()
-
-
-# =====================================================
-# RING VIRTUAL TRY-ON
-# =====================================================
-
-@app.post("/tryon/ring")
-async def ring_virtual_tryon(
-    product_id: str = Form(...),
-    finger: int = Form(3),
-    location: float = Form(0.5),
-    file: UploadFile = File(...),
-    x_telegram_init_data: str = Header(
-        default="",
-        alias="X-Telegram-Init-Data",
-    ),
-):
-    # 1. Authenticate Telegram user
-    user = verify_telegram_init_data(x_telegram_init_data)
-    telegram_id = int(user["id"])
-
-    # 2. Validate parameters
-    if finger not in (0, 1, 2, 3, 4):
-        raise HTTPException(
-            status_code=422,
-            detail="انگشت انتخاب‌شده معتبر نیست.",
-        )
-
-    if not 0 <= location <= 1:
-        raise HTTPException(
-            status_code=422,
-            detail="موقعیت انگشتر معتبر نیست.",
-        )
-
-    allowed_types = {
-        "image/jpeg": ".jpg",
-        "image/png": ".png",
-    }
-
-    content_type = file.content_type or ""
-    if content_type not in allowed_types:
-        raise HTTPException(
-            status_code=400,
-            detail="عکس دست باید JPG یا PNG باشد.",
-        )
-
-    try:
-        image_bytes = await file.read(MAX_TRYON_IMAGE_SIZE + 1)
-    finally:
-        await file.close()
-
-    if not image_bytes:
-        raise HTTPException(
-            status_code=400,
-            detail="تصویر ارسالی خالی است.",
-        )
-
-    if len(image_bytes) > MAX_TRYON_IMAGE_SIZE:
-        raise HTTPException(
-            status_code=400,
-            detail="حجم عکس نباید بیشتر از ۱۰ مگابایت باشد.",
-        )
-
-    # 3. Check provider configuration
-    if not PERFECT_CORP_API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="سرویس تست مجازی هنوز تنظیم نشده است.",
-        )
-
-    # 4. Get and validate product
-    product = get_product(product_id)
-
-    if not product.get("is_active"):
-        raise HTTPException(
-            status_code=404,
-            detail="این محصول در حال حاضر فعال نیست.",
-        )
-
-    if product.get("category") not in (None, "ring"):
-        raise HTTPException(
-            status_code=422,
-            detail="این مسیر فعلاً فقط برای تست مجازی انگشتر فعال است.",
-        )
-
-    ring_image_url = get_product_image_url(product)
-
-    # 5. Reserve exactly one unit
-    usage_date = datetime.now(TEHRAN_TZ).date().isoformat()
-    units = 1
-
-    reservation = reserve_tryon(
-        telegram_id,
-        usage_date,
-        units=units,
-    )
-
-    if not reservation.get("allowed"):
-        raise HTTPException(
-            status_code=429,
-            detail={
-                "message": "سهمیه رایگان امروز شما کافی نیست و اعتبار خریداری‌شده نیز کافی نیست.",
-                "used_count": reservation.get("used_count", 0),
-                "daily_limit": TRYON_DAILY_LIMIT,
-                "credit_balance": reservation.get("credit_balance", 0),
-                "required_units": units,
-                "credit_price_toman": TRYON_CREDIT_PRICE,
-            },
-        )
-
-    reservation_source = reservation.get("source")
-    reservation_sources = reservation.get("reservations") or [reservation_source]
-
-    # 6. Process image with Perfect Corp
-    try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(60.0, connect=20.0),
-            follow_redirects=True,
-        ) as client:
-            hand_file_id = await upload_hand_image_to_perfect_corp(
-                client=client,
-                image_bytes=image_bytes,
-                content_type=content_type,
-                filename=f"hand-{uuid4().hex}{allowed_types[content_type]}",
-            )
-
-            task_id = await create_ring_tryon_task(
-                client=client,
-                hand_file_id=hand_file_id,
-                ring_image_url=ring_image_url,
-                finger=finger,
-                location=location,
-            )
-
-            result_url = await wait_for_ring_result(
-                client=client,
-                task_id=task_id,
-            )
-
-        return {
-            "ok": True,
-            "task_id": task_id,
-            "result_url": result_url,
-            "product_id": product_id,
-            "usage_source": reservation_source,
-            "units_used": units,
-            "daily_limit": TRYON_DAILY_LIMIT,
-            "message": "تصویر تست مجازی با موفقیت آماده شد.",
-        }
-
-    except HTTPException:
-        release_reservations(telegram_id, usage_date, reservation_sources)
-        raise
-
-    except Exception:
-        logger.exception(
-            "Ring virtual try-on failed for user %s",
-            telegram_id,
-        )
-
-        release_reservations(telegram_id, usage_date, reservation_sources)
-
-        raise HTTPException(
-            status_code=502,
-            detail="در پردازش تصویر مشکلی پیش آمد. سهمیه تست شما برگشت داده شد؛ لطفاً دوباره تلاش کنید.",
-        )
-
-
-@app.post("/tryon/{category}")
-async def category_virtual_tryon(
-    category: str,
-    product_id: str = Form(...),
-    file: UploadFile = File(...),
-    x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data"),
-):
-    if category not in ("ring", "bracelet", "earring", "necklace", "set"):
-        raise HTTPException(status_code=404, detail="دسته تست مجازی معتبر نیست.")
-    user = verify_telegram_init_data(x_telegram_init_data)
-    telegram_id = int(user["id"])
-    allowed_types = {"image/jpeg": ".jpg", "image/png": ".png"}
-    content_type = file.content_type or ""
-    if content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="عکس باید JPG یا PNG باشد.")
-    try:
-        image_bytes = await file.read(MAX_TRYON_IMAGE_SIZE + 1)
-    finally:
-        await file.close()
-    if not image_bytes or len(image_bytes) > MAX_TRYON_IMAGE_SIZE:
-        raise HTTPException(status_code=400, detail="تصویر خالی است یا حجم آن بیشتر از ۱۰ مگابایت است.")
-    if not PERFECT_CORP_API_KEY:
-        raise HTTPException(status_code=503, detail="کلید سرویس تست مجازی در سرور تنظیم نشده است.")
-
-    product = get_product(product_id)
-    if not product.get("is_active"):
-        raise HTTPException(status_code=404, detail="این محصول فعال نیست.")
-    expected_category = "ring" if not product.get("category") else product.get("category")
-    if category == "set":
-        if expected_category != "set":
-            raise HTTPException(status_code=422, detail="محصول انتخاب‌شده از دسته سرویس نیست.")
-        earring = get_product(str(product.get("set_earring_product_id") or ""))
-        necklace = get_product(str(product.get("set_necklace_product_id") or ""))
-        if not earring.get("is_active") or not necklace.get("is_active"):
-            raise HTTPException(status_code=422, detail="اجزای سرویس باید فعال باشند.")
-        products_to_process = [("earring", earring), ("necklace", necklace)]
-        units = 2
-    else:
-        if expected_category != category:
-            raise HTTPException(status_code=422, detail="دسته محصول با نوع تست انتخابی مطابقت ندارد.")
-        products_to_process = [(category, product)]
-        units = 1
-
-    usage_date = datetime.now(TEHRAN_TZ).date().isoformat()
-    reservation = reserve_tryon(telegram_id, usage_date, units=units)
-    if not reservation.get("allowed"):
-        raise HTTPException(status_code=429, detail={
-            "message": "سهمیه رایگان یا اعتبار خریداری‌شده کافی نیست.",
-            "used_count": reservation.get("used_count", 0),
-            "daily_limit": TRYON_DAILY_LIMIT,
-            "credit_balance": reservation.get("credit_balance", 0),
-            "required_units": units,
-            "credit_price_toman": TRYON_CREDIT_PRICE,
-        })
-    reservations = reservation.get("reservations") or [reservation.get("source")]
-    results = {}
-    try:
-        for item_category, item_product in products_to_process:
-            task_id, result_url = await run_single_tryon(
-                item_category, item_product, image_bytes, content_type,
-                f"{item_category}-{uuid4().hex}{allowed_types[content_type]}")
-            results[item_category] = {"task_id": task_id, "result_url": result_url}
-        return {
-            "ok": True, "category": category, "results": results,
-            "result_url": results.get(category, {}).get("result_url"),
-            "units_used": units, "usage_source": reservation.get("source"),
-            "daily_limit": TRYON_DAILY_LIMIT,
-            "message": "تصویر تست مجازی با موفقیت آماده شد.",
-        }
-    except Exception as exc:
-        logger.exception("Virtual try-on failed for user %s", telegram_id)
-        release_reservations(telegram_id, usage_date, reservations)
-        if isinstance(exc, HTTPException):
-            raise
-        raise HTTPException(status_code=502, detail="پردازش تصویر ناموفق بود؛ واحدهای رزروشده برگشت داده شدند.")
-
-
-
-# =====================================================
-# STARTUP
-# =====================================================
-
-@app.on_event("startup")
-async def startup_event():
-    logger.info("Farsii Gold API starting")
-
-    if not BOT_TOKEN:
-        logger.warning("BOT_TOKEN is not configured")
-
-    if not ADMIN_ID:
-        logger.warning("ADMIN_ID is not configured")
-
-    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
-        logger.warning("Supabase environment variables are incomplete")
-
-    if not PERFECT_CORP_API_KEY:
-        logger.warning("PERFECT_CORP_API_KEY is not configured")
-
-    logger.info("Farsii Gold API startup completed")
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101010">
+<title>فارسی گلد | فروشگاه طلای ساخته</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#101010;--panel:#1c1c1c;--gold:#d8b45a;--light:#f4dc9a;--text:#f5f1e8;--muted:#aaa39a;--line:#493a20}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif;padding:14px 12px 35px}
+.container{max-width:560px;margin:auto}header{text-align:center;padding:22px 10px 16px}.logo{color:var(--light);font-size:29px;font-weight:900;letter-spacing:2px}.persian-logo{color:var(--gold);font-size:20px;font-weight:bold;margin-top:7px}.slogan{color:var(--muted);font-size:12px;margin-top:8px}
+.line{height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:20px 0}.section-title{color:var(--light);font-size:15px;font-weight:bold;margin:22px 2px 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px 12px;min-width:0}.card.full{grid-column:1/-1}.name{color:var(--muted);font-size:12px}.price{color:var(--light);font-size:18px;font-weight:800;margin-top:10px;overflow-wrap:anywhere}.unit,.source{font-size:10px;color:var(--muted);margin-top:6px}.source{color:#9a8964}.status{color:var(--muted);font-size:11px;text-align:center;margin:12px 0;line-height:1.8}.error{color:#ff9d85}
+button,.gold-button{width:100%;border:0;border-radius:12px;padding:13px;background:linear-gradient(135deg,#f0d58b,#b68a32);color:#17130b;font-size:14px;font-weight:800;cursor:pointer;text-align:center;text-decoration:none;display:block}
+button.secondary,.secondary{background:#25221c;color:var(--light);border:1px solid #62502b}.danger{background:#542a24;color:#ffe0d8;border:1px solid #8b4438}.small-button{width:auto;padding:9px 12px;font-size:12px}
+.store{text-align:center;padding:22px 15px;background:linear-gradient(145deg,#252016,#171717);border:1px solid #8b6b2e;border-radius:18px}.store-title{font-size:20px;color:var(--light);font-weight:900}.store-text{font-size:12px;color:var(--muted);line-height:2;margin:10px 0 16px}
+label{display:block;color:var(--muted);font-size:12px;margin-top:12px}input,select{width:100%;background:#111;border:1px solid #51452e;border-radius:10px;padding:12px;color:white;font-size:15px;margin-top:7px;outline:none}
+.result{margin-top:15px;background:#242016;border:1px solid #8b6b2e;border-radius:13px;padding:15px}.result-row{display:flex;justify-content:space-between;gap:10px;margin:10px 0;font-size:13px}.result-row strong{color:var(--light);text-align:left}.total{border-top:1px solid #66512c;padding-top:13px;margin-top:13px;font-size:16px}.note{color:var(--muted);font-size:11px;line-height:2;margin-top:12px}.hidden{display:none!important}footer{text-align:center;color:#777;font-size:10px;margin-top:28px;line-height:2}
+.products{display:grid;grid-template-columns:1fr 1fr;gap:11px}.product{background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden;min-width:0}.product-image,.image-placeholder{width:100%;aspect-ratio:1/1;object-fit:cover;background:#242016;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:34px}.product-info{padding:11px}.product-name{font-size:13px;font-weight:bold;color:var(--light);line-height:1.8}.product-code,.product-detail,.product-total{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.9}.product-weight{margin-top:7px}.weight-value{display:flex;justify-content:space-between;gap:5px;margin-top:12px;font-size:11px;color:var(--muted)}.weight-value strong{font-size:15px;color:var(--light)}.weight-range{height:8px;padding:0;margin:13px 0 5px;accent-color:var(--gold)}.range-limits{display:flex;justify-content:space-between;color:var(--muted);font-size:10px}.product-price{color:var(--light);font-size:14px;font-weight:bold;margin-top:13px;line-height:1.9;border-top:1px solid var(--line);padding-top:9px}.empty{grid-column:1/-1;text-align:center;padding:24px 12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--muted);font-size:12px;line-height:2}
+.admin-panel{background:#191710;border:1px solid #8b6b2e;border-radius:16px;padding:14px;margin-top:12px}.admin-panel h3{color:var(--light);font-size:15px;margin:3px 0 10px}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.admin-grid .wide{grid-column:1/-1}.admin-list{display:grid;gap:9px;margin-top:12px}.admin-item{background:#242016;border:1px solid #493a20;border-radius:11px;padding:11px;font-size:12px;line-height:1.9}.admin-actions{display:flex;gap:7px;margin-top:8px}.admin-actions button{flex:1}.admin-status{font-size:11px;line-height:1.8;color:var(--muted);margin:8px 0}.admin-status.error{color:#ff9d85}.admin-status.ok{color:#b9d8a4}.tryon-panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px}.tryon-result{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.tryon-result img{width:100%;border-radius:12px;border:1px solid var(--line)}.tryon-help{font-size:11px;color:var(--muted);line-height:2}.category-chip{display:inline-block;color:var(--gold);font-size:10px;margin:4px 0}
+@media(max-width:360px){.products{grid-template-columns:1fr}.admin-grid{grid-template-columns:1fr}.admin-grid .wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<div class="container">
+<header><div class="logo">FARSII GOLD</div><div class="persian-logo">فارسی گلد</div><div class="slogan">شفافیت در قیمت، اطمینان در خرید</div><div class="line"></div></header>
+
+<div class="section-title">تابلو نرخ بازار</div>
+<div class="grid">
+  <div class="card"><div class="name">طلای ۱۸ عیار</div><div class="price" id="gold">در حال دریافت...</div><div class="unit">تومان / گرم</div><div class="source">نرخ اعلامی منبع</div></div>
+  <div class="card"><div class="name">طلای آبشده (مثقال)</div><div class="price" id="mesghal">در حال دریافت...</div><div class="unit">تومان / مثقال</div><div class="source">نرخ اعلامی منبع</div></div>
+  <div class="card"><div class="name">دلار آزاد</div><div class="price" id="usd">در حال دریافت...</div><div class="unit">تومان</div><div class="source">نرخ اعلامی منبع</div></div>
+  <div class="card"><div class="name">تتر</div><div class="price" id="usdt">در حال دریافت...</div><div class="unit">تومان</div><div class="source">نرخ اعلامی منبع</div></div>
+  <div class="card"><div class="name">سکه تمام امامی</div><div class="price" id="emami">در حال دریافت...</div><div class="unit">تومان / عدد</div><div class="source">نرخ اعلامی منبع</div></div>
+  <div class="card"><div class="name">نیم سکه</div><div class="price" id="half">در حال دریافت...</div><div class="unit">تومان / عدد</div><div class="source">نرخ اعلامی منبع</div></div>
+  <div class="card full"><div class="name">ربع سکه</div><div class="price" id="quarter">در حال دریافت...</div><div class="unit">تومان / عدد</div><div class="source">نرخ اعلامی منبع</div></div>
+</div>
+<div class="status" id="status">در حال دریافت نرخ‌ها...</div><button class="secondary" onclick="loadPrices()">↻ به‌روزرسانی نرخ‌ها</button>
+
+<div class="line"></div><div class="section-title">محاسبه طلا با اجرت</div>
+<div class="card">
+<label for="weight">وزن طلا (گرم)</label><input id="weight" inputmode="decimal" placeholder="مثلاً 5.250">
+<label for="wage">درصد اجرت</label><input id="wage" inputmode="decimal" placeholder="مثلاً 12">
+<button style="margin-top:16px" onclick="calculate()">محاسبه قیمت</button><div id="result" class="result hidden"></div>
+<div class="note">محاسبه بر اساس نرخ طلای ۱۸ عیار نمایش‌داده‌شده است. مالیات و هزینه‌های جانبی در محاسبه لحاظ نشده‌اند.</div>
+</div>
+
+<div class="line"></div><div class="section-title">تست مجازی طلا</div>
+<div class="tryon-panel">
+ <div class="tryon-help" id="tryon-quota">سهمیه رایگان روزانه: ۴ واحد تهران | تست عادی: ۱ واحد | سرویس: ۲ واحد</div>
+ <label for="tryon-category">نوع تست</label><select id="tryon-category" onchange="refreshTryonProducts()"><option value="ring">انگشتر</option><option value="bracelet">دستبند</option><option value="earring">گوشواره</option><option value="necklace">توگردنی</option><option value="set">سرویس (گوشواره + توگردنی)</option></select>
+ <label for="tryon-product">انتخاب محصول</label><select id="tryon-product"><option value="">ابتدا ویترین بارگذاری شود</option></select>
+ <label for="tryon-photo">عکس دست یا چهره (JPG / PNG، حداکثر ۱۰ مگابایت)</label><input id="tryon-photo" type="file" accept="image/jpeg,image/png" capture="user">
+ <div class="tryon-help" id="tryon-photo-help">برای انگشتر و دستبند، دست و مچ واضح باشد. برای گوشواره، سرویس و توگردنی، صورت و گردن واضح و نور مناسب باشد.</div>
+ <button id="tryon-submit" style="margin-top:14px" onclick="submitTryon()">شروع تست مجازی</button>
+ <div class="status" id="tryon-status">برای شروع، نوع و محصول را انتخاب و عکس را بارگذاری کنید.</div>
+ <div id="tryon-results" class="tryon-result"></div>
+</div>
+
+<div class="line"></div><div class="section-title" style="text-align:center">ویترین طلای ساخته فارسی گلد</div>
+<div class="status" id="products-status">در حال دریافت محصولات فروشگاه...</div><div class="products" id="products"></div>
+<button class="secondary" style="margin-top:12px" onclick="loadProducts()">↻ به‌روزرسانی ویترین</button>
+<div class="note">قیمت محصولات بر اساس وزن انتخابی، نرخ روز طلای ۱۸ عیار و درصد اجرت محاسبه می‌شود. قیمت نهایی هنگام سفارش باید با فروشگاه تأیید شود.</div>
+
+<!-- پنل مدیریت: فقط پس از تأیید هویت تلگرام توسط API نمایش داده می‌شود -->
+<div class="line"></div><div class="section-title">مدیریت فروشگاه</div>
+<div class="status" id="admin-access-status">در حال بررسی دسترسی مدیریت...</div>
+<div id="admin-area" class="admin-panel hidden">
+<h3>افزودن / ویرایش محصول</h3>
+<div class="admin-grid">
+  <div class="wide"><label for="admin-name">نام محصول</label><input id="admin-name" maxlength="120" placeholder="مثلاً دستبند ظریف"></div>
+  <div class="wide"><label for="admin-category">دسته محصول</label><select id="admin-category"><option value="ring">انگشتر</option><option value="bracelet">دستبند</option><option value="earring">گوشواره</option><option value="necklace">توگردنی</option><option value="set">سرویس</option></select></div>
+  <div class="wide hidden" id="admin-set-parts"><label for="admin-set-earring">محصول گوشواره سرویس</label><select id="admin-set-earring"></select><label for="admin-set-necklace">محصول توگردنی سرویس</label><select id="admin-set-necklace"></select></div>
+  <div><label for="admin-min">حداقل وزن (گرم)</label><input id="admin-min" type="number" min="0.01" step="0.01" placeholder="2"></div>
+  <div><label for="admin-max">حداکثر وزن (گرم)</label><input id="admin-max" type="number" min="0.01" step="0.01" placeholder="5"></div>
+  <div><label for="admin-wage">درصد اجرت</label><input id="admin-wage" type="number" min="0" step="0.1" placeholder="12"></div>
+  <div><label for="admin-image">عکس محصول (حداکثر ۵ مگابایت)</label><input id="admin-image" type="file" accept="image/jpeg,image/png,image/webp"></div>
+</div>
+<div class="admin-status" id="admin-form-status">برای محصول جدید، کد به‌صورت خودکار ساخته می‌شود.</div>
+<div class="admin-actions"><button id="admin-save" onclick="saveProduct()">ثبت محصول</button><button class="secondary" onclick="resetAdminForm()">پاک‌کردن فرم</button></div>
+<div class="section-title">فهرست محصولات و کنترل وضعیت</div>
+<div id="admin-products" class="admin-list"><div class="admin-item">در حال دریافت فهرست...</div></div>
+</div>
+
+<div class="line"></div><div class="section-title" style="text-align:center">فروشگاه فارسی گلد</div>
+<div class="store"><div class="store-title">FARSII GOLD</div><div class="store-text">ویترین طلای ساخته با قیمت شفاف<br>عیار ۱۸ و ۲۴ | فاکتور معتبر | ارسال بیمه‌شده</div><a class="gold-button" href="https://t.me/+nPgsRVafZwRiMTU0" target="_blank">✦ ورود به کانال فروشگاه</a></div>
+<div class="section-title">ارتباط با فارسی گلد</div><a class="gold-button secondary" href="https://t.me/farsiigold" target="_blank">☎ ارتباط با پشتیبانی</a>
+<footer>FARSII GOLD<br>طلای ساخته با قیمت شفاف</footer>
+</div>
+
+<script>
+"use strict";
+const tg=window.Telegram&&window.Telegram.WebApp;
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#101010");tg.setBackgroundColor("#101010");}catch(e){}}
+const API_BASE="https://farsigold-api.onrender.com";
+const RATE_API="https://nerkhara.com/api/v1/latest.json";
+const PRODUCTS_API=API_BASE+"/products";
+const SUPABASE_STORAGE="https://qbgndsrtawfvtbrtbotr.supabase.co/storage/v1/object/public/products/";
+const definitions=[
+{id:"gold-18k",element:"gold",key:"gold18"},{id:"gold-mesghal",element:"mesghal",key:"mesghal"},
+{id:"usd",element:"usd",key:"usd"},{id:"usdt",element:"usdt",key:"usdt"},
+{id:"coin-emami",element:"emami",key:"emami"},{id:"coin-half",element:"half",key:"half"},
+{id:"coin-quarter",element:"quarter",key:"quarter"}];
+let rates={},products=[],editingProductId=null,adminInitData="";
+const categoryNames={ring:"انگشتر",bracelet:"دستبند",earring:"گوشواره",necklace:"توگردنی",set:"سرویس"};
+function categoryLabel(p){return categoryNames[p.category||"ring"]||"انگشتر";}
+function refreshTryonProducts(){
+ const cat=document.getElementById("tryon-category").value,sel=document.getElementById("tryon-product");
+ const list=products.filter(p=>p.is_active!==false&&(p.category||"ring")===cat);
+ sel.innerHTML=list.length?list.map(p=>`<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} - کد ${escapeHTML(p.product_code)}</option>`).join(""):'<option value="">محصول فعالی در این دسته نیست</option>';
+ const help=document.getElementById("tryon-photo-help");help.textContent=(cat==="ring"?"عکس پشت دست با انگشتان واضح و انگشترپذیر باشد.":cat==="bracelet"?"عکس مچ دست واضح باشد و دستبند یا ساعت دیگری روی مچ نباشد.":"عکس روبه‌رو با گوش‌ها و گردن واضح، نور مناسب و موهای کنار گوش جمع‌شده باشد.");
+}
+async function submitTryon(){
+ const category=document.getElementById("tryon-category").value,productId=document.getElementById("tryon-product").value,file=document.getElementById("tryon-photo").files[0],status=document.getElementById("tryon-status"),btn=document.getElementById("tryon-submit"),results=document.getElementById("tryon-results");
+ if(!tg||!tg.initData){status.textContent="برای تست مجازی، فروشگاه را از داخل ربات تلگرام باز کنید.";return;}
+ if(!productId){status.textContent="برای این دسته محصولی ثبت نشده است.";return;}
+ if(!file){status.textContent="لطفاً عکس خود را انتخاب کنید.";return;}
+ if(file.size>10*1024*1024||!['image/jpeg','image/png'].includes(file.type)){status.textContent="عکس باید JPG یا PNG و حداکثر ۱۰ مگابایت باشد.";return;}
+ btn.disabled=true;btn.textContent="در حال پردازش...";status.textContent="عکس در حال ارسال و پردازش است؛ لطفاً صفحه را نبندید.";results.innerHTML="";
+ try{const fd=new FormData();fd.append("product_id",productId);fd.append("file",file);const r=await fetch(API_BASE+"/tryon/"+category,{method:"POST",headers:{"X-Telegram-Init-Data":tg.initData},body:fd});const d=await r.json().catch(()=>({}));if(!r.ok){const msg=typeof d.detail==="string"?d.detail:(d.detail&&d.detail.message)||"تست مجازی ناموفق بود.";throw Error(msg);}
+ const items=Object.entries(d.results||{});results.innerHTML=items.map(([k,v])=>`<div><div class="category-chip">${categoryNames[k]||k}</div><img src="${escapeHTML(v.result_url)}" alt="نتیجه تست ${categoryNames[k]||k}"></div>`).join("");status.textContent="تست مجازی انجام شد. واحد مصرفی: "+d.units_used;
+ }catch(e){status.textContent=e.message;}finally{btn.disabled=false;btn.textContent="شروع تست مجازی";}
+}
+function digits(s){return String(s).replace(/[۰-۹٠-٩]/g,c=>"01234567890123456789"["۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(c)]);}
+function numberValue(v){return Number(digits(v).replace(/[,\s٬]/g,"").replace("٫","."));}
+function fmt(v){return Math.round(v).toLocaleString("en-US");}
+function fmtWeight(v){return Number(v).toLocaleString("fa-IR",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function imageURL(path){if(!path)return "";const p=String(path);if(/^https:\/\/[^ ]+/i.test(p))return p;return SUPABASE_STORAGE+p.split("/").map(encodeURIComponent).join("/");}
+function setStatus(id,message,type=""){const el=document.getElementById(id);if(!el)return;el.textContent=message;el.className=(id==="admin-access-status"?"status ":"admin-status ")+type;}
+async function loadPrices(){
+ const status=document.getElementById("status");status.className="status";status.textContent="در حال دریافت نرخ‌های جدید...";
+ try{const response=await fetch(RATE_API,{cache:"no-store"});if(!response.ok)throw Error("rate");const data=await response.json();const items={};(data.items||[]).forEach(x=>items[x.id]=x);let available=0;let stamps=[];
+ definitions.forEach(def=>{const item=items[def.id],el=document.getElementById(def.element);if(item&&item.price!==null&&item.price!==undefined&&item.stale!==true){const value=Number(item.price);if(Number.isFinite(value)&&value>0){rates[def.key]=value;el.textContent=fmt(value);available++;if(item.updated_utc)stamps.push(item.updated_utc);}else el.textContent="نامعتبر";}else el.textContent="فعلاً موجود نیست";});
+ if(!available)throw Error("no rates");stamps.sort();let time="نامشخص";if(stamps.length){try{time=new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"medium",timeZone:"Asia/Tehran"}).format(new Date(stamps[0]));}catch(e){}}
+ status.textContent="نرخ‌های موجود به‌روزرسانی شدند | زمان: "+time+" | منبع: نرخ‌آرا";products.forEach((p,i)=>updateProduct(i));
+ }catch(e){status.className="status error";status.textContent="دریافت نرخ با مشکل روبه‌رو شد. دوباره تلاش کنید.";}
+}
+function calculate(){
+ const weight=numberValue(document.getElementById("weight").value),wage=numberValue(document.getElementById("wage").value),result=document.getElementById("result");
+ if(!Number.isFinite(weight)||weight<=0||weight>10000){alert("وزن معتبر وارد کنید.");return;}
+ if(!Number.isFinite(wage)||wage<0||wage>500){alert("درصد اجرت باید بین صفر تا ۵۰۰ باشد.");return;}
+ if(!rates.gold18){alert("نرخ طلای ۱۸ عیار در دسترس نیست.");return;}
+ const raw=weight*rates.gold18,labor=raw*wage/100,total=Math.round(raw+labor);result.classList.remove("hidden");
+ result.innerHTML=`<div class="result-row"><span>وزن</span><strong>${weight} گرم</strong></div><div class="result-row"><span>نرخ هر گرم</span><strong>${fmt(rates.gold18)} تومان</strong></div><div class="result-row"><span>قیمت طلای خام</span><strong>${fmt(raw)} تومان</strong></div><div class="result-row"><span>اجرت (${wage}٪)</span><strong>${fmt(labor)} تومان</strong></div><div class="result-row total"><span>مبلغ نهایی</span><strong>${fmt(total)} تومان</strong></div>`;
+}
+async function loadProducts(){
+ const status=document.getElementById("products-status");status.className="status";status.textContent="در حال دریافت محصولات فروشگاه...";
+ try{const r=await fetch(PRODUCTS_API,{cache:"no-store"});if(!r.ok)throw Error("products");const data=await r.json();products=Array.isArray(data.products)?data.products:[];renderProducts();refreshTryonProducts();refreshAdminCategoryFields();status.textContent=products.length?products.length+" محصول در ویترین فروشگاه":"هنوز محصول فعالی در فروشگاه ثبت نشده است.";}
+ catch(e){status.className="status error";status.textContent="دریافت محصولات با مشکل روبه‌رو شد. دوباره تلاش کنید.";document.getElementById("products").innerHTML='<div class="empty">ارتباط با فروشگاه برقرار نشد.</div>';}
+}
+function renderProducts(){
+ const container=document.getElementById("products");if(!products.length){container.innerHTML='<div class="empty">هنوز محصولی در ویترین ثبت نشده است.</div>';return;}
+ container.innerHTML=products.map((p,i)=>{const min=Number(p.min_weight),max=Number(p.max_weight),wage=Number(p.wage_percent),valid=Number.isFinite(min)&&Number.isFinite(max)&&min>0&&max>=min&&Number.isFinite(wage)&&wage>=0;const img=imageURL(p.image_path);
+ const image=img?`<img class="product-image" src="${escapeHTML(img)}" alt="${escapeHTML(p.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;image-placeholder&quot;>✦</div>'">`:'<div class="image-placeholder">✦</div>';
+ return `<div class="product">${image}<div class="product-info"><div class="product-name">${escapeHTML(p.name)}</div><div class="product-code">کد محصول: ${escapeHTML(p.product_code)} | ${categoryLabel(p)}</div><div class="product-detail">عیار: ۱۸<br>بازه وزن: ${valid?fmtWeight(min)+" تا "+fmtWeight(max):"نامشخص"} گرم<br>اجرت: ${valid?wage+"٪":"نامشخص"}</div><label>وزن انتخابی (گرم)</label><input class="product-weight" type="number" inputmode="decimal" min="${valid?min:0.01}" max="${valid?max:10000}" step="0.01" value="${valid?min:""}" data-index="${i}" placeholder="وزن را وارد کنید"><div class="weight-value"><span>وزن انتخاب‌شده</span><strong id="weight-label-${i}">${valid?fmtWeight(min)+" گرم":"نامشخص"}</strong></div><input class="weight-range" type="range" min="${valid?min:0.01}" max="${valid?max:10000}" step="0.01" value="${valid?min:0.01}" data-index="${i}" ${valid?"":"disabled"}><div class="range-limits"><span>${valid?fmtWeight(min):"—"} گرم</span><span>${valid?fmtWeight(max):"—"} گرم</span></div><div class="product-price" id="product-price-${i}">منتظر نرخ روز</div><div class="product-total" id="product-total-${i}"></div></div></div>`;
+ }).join("");
+ container.querySelectorAll(".weight-range").forEach(x=>x.addEventListener("input",()=>updateProduct(Number(x.dataset.index),"range")));
+ container.querySelectorAll(".product-weight").forEach(x=>x.addEventListener("input",()=>updateProduct(Number(x.dataset.index),"manual")));
+ products.forEach((p,i)=>updateProduct(i));
+}
+function updateProduct(i,source){
+ const p=products[i];if(!p)return;const min=Number(p.min_weight),max=Number(p.max_weight),wage=Number(p.wage_percent);
+ const n=document.querySelector('.product-weight[data-index="'+i+'"]'),r=document.querySelector('.weight-range[data-index="'+i+'"]'),price=document.getElementById("product-price-"+i),totalEl=document.getElementById("product-total-"+i),label=document.getElementById("weight-label-"+i);if(!n||!r||!price)return;
+ let w;if(source==="range"){w=Number(r.value);n.value=w.toFixed(2);}else{w=numberValue(n.value);if(Number.isFinite(w)&&w>=min&&w<=max)r.value=w;}
+ if(label)label.textContent=Number.isFinite(w)&&w>0?fmtWeight(w)+" گرم":"وزن نامعتبر";
+ if(!Number.isFinite(w)||w<min||w>max){price.textContent="وزن باید بین "+fmtWeight(min)+" تا "+fmtWeight(max)+" گرم باشد.";totalEl.textContent="";return;}
+ if(!Number.isFinite(wage)||wage<0){price.textContent="درصد اجرت معتبر نیست.";return;}
+ if(!rates.gold18){price.textContent="منتظر دریافت نرخ طلای ۱۸ عیار";return;}
+ const raw=w*rates.gold18,labor=raw*wage/100,total=Math.round(raw+labor);price.textContent="قیمت محاسباتی: "+fmt(total)+" تومان";totalEl.innerHTML="قیمت طلای خام: "+fmt(raw)+" تومان<br>اجرت ("+wage+"٪): "+fmt(labor)+" تومان<br>نرخ هر گرم: "+fmt(rates.gold18)+" تومان";
+}
+function authHeaders(extra={}){return {"X-Telegram-Init-Data":adminInitData,...extra};}
+function refreshAdminCategoryFields(){
+ const cat=document.getElementById("admin-category").value,wrap=document.getElementById("admin-set-parts");wrap.classList.toggle("hidden",cat!=="set");
+ const earrings=products.filter(p=>(p.category||"ring")==="earring"),necklaces=products.filter(p=>(p.category||"ring")==="necklace");
+ document.getElementById("admin-set-earring").innerHTML=earrings.map(p=>`<option value="${p.id}">${escapeHTML(p.name)} (#${escapeHTML(p.product_code)})</option>`).join("");
+ document.getElementById("admin-set-necklace").innerHTML=necklaces.map(p=>`<option value="${p.id}">${escapeHTML(p.name)} (#${escapeHTML(p.product_code)})</option>`).join("");
+}
+async function checkAdmin(){
+ const status=document.getElementById("admin-access-status");adminInitData=tg&&tg.initData?tg.initData:"";
+ if(!adminInitData){status.textContent="برای ورود به مدیریت، مینی‌اپ را از داخل ربات تلگرام فارسی گلد باز کنید.";return;}
+ status.textContent="در حال بررسی هویت مدیر...";
+ try{const r=await fetch(API_BASE+"/admin/me",{headers:authHeaders(),cache:"no-store"});const d=await r.json().catch(()=>({}));
+ if(!r.ok||d.authorized!==true){status.textContent=d.detail||"این حساب دسترسی مدیریت ندارد.";return;}
+ status.textContent="دسترسی مدیریت تأیید شد.";document.getElementById("admin-area").classList.remove("hidden");await loadAdminProducts();
+ }catch(e){status.textContent="ارتباط با بخش مدیریت برقرار نشد؛ وضعیت سرویس API را بررسی کنید.";}
+}
+async function loadAdminProducts(){
+ const box=document.getElementById("admin-products");box.innerHTML='<div class="admin-item">در حال دریافت فهرست...</div>';
+ try{const r=await fetch(API_BASE+"/admin/products",{headers:authHeaders(),cache:"no-store"});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"دریافت فهرست ناموفق بود");
+ const list=Array.isArray(d.products)?d.products:[];if(!list.length){box.innerHTML='<div class="admin-item">هنوز محصولی ثبت نشده است.</div>';return;}
+ box.innerHTML=list.map(p=>`<div class="admin-item"><strong>${escapeHTML(p.name)}</strong><br>کد: ${escapeHTML(p.product_code)} | وزن: ${escapeHTML(p.min_weight)} تا ${escapeHTML(p.max_weight)} گرم | اجرت: ${escapeHTML(p.wage_percent)}٪<br>وضعیت: ${p.is_active?"فعال":"غیرفعال"}<div class="admin-actions"><button class="secondary small-button" onclick="editProduct('${String(p.id).replace(/'/g,"")}')">ویرایش</button><button class="secondary small-button" onclick="toggleProduct('${String(p.id).replace(/'/g,"")}',${!p.is_active})">${p.is_active?"غیرفعال‌کردن":"فعال‌کردن"}</button><button class="danger small-button" onclick="deleteProduct('${String(p.id).replace(/'/g,"")}')">حذف</button></div></div>`).join("");
+ }catch(e){box.innerHTML='<div class="admin-item">'+escapeHTML(e.message)+'</div>';}
+}
+function resetAdminForm(){editingProductId=null;["admin-name","admin-min","admin-max","admin-wage","admin-image"].forEach(id=>document.getElementById(id).value="");document.getElementById("admin-category").value="ring";refreshAdminCategoryFields();document.getElementById("admin-save").textContent="ثبت محصول";setStatus("admin-form-status","برای محصول جدید، کد به‌صورت خودکار ساخته می‌شود.");}
+async function editProduct(id){
+ try{const r=await fetch(API_BASE+"/admin/products",{headers:authHeaders(),cache:"no-store"});const d=await r.json();if(!r.ok)throw Error("خطا در دریافت محصول");const p=(d.products||[]).find(x=>String(x.id)===String(id));if(!p)throw Error("محصول پیدا نشد");
+ editingProductId=id;document.getElementById("admin-name").value=p.name||"";document.getElementById("admin-min").value=p.min_weight;document.getElementById("admin-max").value=p.max_weight;document.getElementById("admin-wage").value=p.wage_percent;document.getElementById("admin-category").value=p.category||"ring";refreshAdminCategoryFields();if(p.set_earring_product_id)document.getElementById("admin-set-earring").value=p.set_earring_product_id;if(p.set_necklace_product_id)document.getElementById("admin-set-necklace").value=p.set_necklace_product_id;document.getElementById("admin-image").value="";document.getElementById("admin-save").textContent="ذخیره ویرایش";setStatus("admin-form-status","در حال ویرایش کد محصول "+p.product_code+". برای تغییر عکس، فایل جدید انتخاب کنید.");
+ document.getElementById("admin-name").scrollIntoView({behavior:"smooth",block:"center"});
+ }catch(e){alert(e.message);}
+}
+async function saveProduct(){
+ const name=document.getElementById("admin-name").value.trim(),min=numberValue(document.getElementById("admin-min").value),max=numberValue(document.getElementById("admin-max").value),wage=numberValue(document.getElementById("admin-wage").value),file=document.getElementById("admin-image").files[0],btn=document.getElementById("admin-save");
+ if(!name||!Number.isFinite(min)||!Number.isFinite(max)||!Number.isFinite(wage)||min<=0||max<min||wage<0||wage>500){setStatus("admin-form-status","نام، بازه وزن و درصد اجرت را صحیح وارد کنید.","error");return;}
+ if(file&&file.size>5*1024*1024){setStatus("admin-form-status","حجم عکس باید حداکثر ۵ مگابایت باشد.","error");return;}
+ btn.disabled=true;btn.textContent="در حال ذخیره...";
+ try{
+ let image_path;
+ if(file){const fd=new FormData();fd.append("file",file);const up=await fetch(API_BASE+"/admin/upload",{method:"POST",headers:authHeaders(),body:fd});const ud=await up.json().catch(()=>({}));if(!up.ok)throw Error(ud.detail||"آپلود عکس ناموفق بود");image_path=ud.image_path;}
+ const category=document.getElementById("admin-category").value;const body={name,min_weight:min,max_weight:max,wage_percent:wage,category};if(category==="set"){body.set_earring_product_id=Number(document.getElementById("admin-set-earring").value)||null;body.set_necklace_product_id=Number(document.getElementById("admin-set-necklace").value)||null;}if(image_path)body.image_path=image_path;
+ const url=editingProductId?API_BASE+"/admin/products/"+encodeURIComponent(editingProductId):API_BASE+"/admin/products";
+ const r=await fetch(url,{method:editingProductId?"PATCH":"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"ذخیره محصول ناموفق بود");
+ resetAdminForm();setStatus("admin-form-status","محصول با موفقیت ذخیره شد.","ok");await loadAdminProducts();await loadProducts();
+ }catch(e){setStatus("admin-form-status",e.message,"error");}
+ finally{btn.disabled=false;btn.textContent=editingProductId?"ذخیره ویرایش":"ثبت محصول";}
+}
+async function toggleProduct(id,is_active){
+ try{const r=await fetch(API_BASE+"/admin/products/"+encodeURIComponent(id),{method:"PATCH",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({is_active})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"تغییر وضعیت ناموفق بود");await loadAdminProducts();await loadProducts();}
+ catch(e){alert(e.message);}
+}
+async function deleteProduct(id){
+ if(!confirm("این محصول حذف شود؟ این کار قابل بازگشت نیست."))return;
+ try{const r=await fetch(API_BASE+"/admin/products/"+encodeURIComponent(id),{method:"DELETE",headers:authHeaders()});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"حذف محصول ناموفق بود");await loadAdminProducts();await loadProducts();}
+ catch(e){alert(e.message);}
+}
+document.getElementById("admin-category").addEventListener("change",refreshAdminCategoryFields);loadPrices();loadProducts();checkAdmin();
+</script>
+</body>
+</html>
